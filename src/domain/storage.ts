@@ -1,7 +1,7 @@
 import { addDays, formatIsoDate, todayIso } from './dates';
 import type { AppSettings, AppState, Semester } from './types';
 
-export const STORAGE_KEY = 'bunkline:state:v1';
+export const STORAGE_KEY = 'bunkly:state:v1';
 
 export function createDefaultSettings(): AppSettings {
   return {

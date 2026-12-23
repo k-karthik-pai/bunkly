@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Bunkline stays free, ad-free, offline-first, and free of tracking SDKs."""
+"""Verify Bunkly stays free, ad-free, offline-first, and free of tracking SDKs."""
 
 from pathlib import Path
 import re

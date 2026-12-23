@@ -33,9 +33,9 @@ export interface Subject {
   defaultRoom?: string;
   /** Optional subject-specific override (0..100). If omitted, semester default is used. */
   targetPercent?: number;
-  /** Mid-semester baseline attended units before tracking in Bunkline. */
+  /** Mid-semester baseline attended units before tracking in Bunkly. */
   initialAttended: number;
-  /** Mid-semester baseline held units before tracking in Bunkline. */
+  /** Mid-semester baseline held units before tracking in Bunkly. */
   initialHeld: number;
   /** YYYY-MM-DD when tracking begins for this subject. */
   startDate: string;

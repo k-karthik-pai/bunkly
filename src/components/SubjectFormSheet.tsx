@@ -193,7 +193,7 @@ function SubjectFormBody({
         <div>
           <p className="text-xs font-semibold text-[var(--text)]">Target & mid-semester baseline</p>
           <p className="text-[11px] text-[var(--text-secondary)]">
-            Starting mid-semester? Enter classes already attended and held before using Bunkline.
+            Starting mid-semester? Enter classes already attended and held before using Bunkly.
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2.5">

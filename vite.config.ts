@@ -15,8 +15,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
       manifest: {
-        name: 'Bunkline — Attendance Tracker',
-        short_name: 'Bunkline',
+        name: 'Bunkly — Attendance Tracker',
+        short_name: 'Bunkly',
         description: 'Offline, ad-free college attendance tracker and safe-bunk planner. Built by Kovlen.',
         theme_color: '#14171c',
         background_color: '#f7f7f4',

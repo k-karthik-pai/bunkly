@@ -1,4 +1,4 @@
-# Bunkline feature map & design notes
+# Bunkly feature map & design notes
 
 ## Core features
 

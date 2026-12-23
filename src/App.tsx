@@ -110,7 +110,7 @@ export function App() {
           <div className="flex items-center gap-2.5 min-w-0">
             <LogoMark size={30} />
             <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-[var(--text)] leading-tight">Bunkline</div>
+              <div className="text-sm font-bold tracking-tight text-[var(--text)] leading-tight">Bunkly</div>
               <div className="text-[11px] text-[var(--text-muted)] truncate">{activeSemester.name}</div>
             </div>
           </div>
@@ -188,7 +188,7 @@ export function App() {
       <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--border)] safe-pt">
         <div className="flex items-center gap-2 min-w-0">
           <LogoMark size={26} />
-          <span className="text-sm font-bold tracking-tight text-[var(--text)]">Bunkline</span>
+          <span className="text-sm font-bold tracking-tight text-[var(--text)]">Bunkly</span>
           <span className="text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
             {formatPercent(overall.percent, 0)}
           </span>

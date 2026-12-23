@@ -1,6 +1,6 @@
-# Contributing to Bunkline
+# Contributing to Bunkly
 
-Bunkline is built by Kovlen to stay free, ad-free, offline-first, and honest. Every contribution should keep those guarantees intact.
+Bunkly is built by Kovlen to stay free, ad-free, offline-first, and honest. Every contribution should keep those guarantees intact.
 
 ## Local setup
 

@@ -39,7 +39,7 @@ export function ThresholdBar({
           className="h-full rounded-full transition-all duration-300 ease-out"
           style={{ width: `${widthPct}%`, backgroundColor: fillColor }}
         />
-        {/* The Bunkline threshold tick */}
+        {/* The Bunkly threshold tick */}
         <div
           className="absolute top-[-3px] bottom-[-3px] w-[2px] rounded-full bg-[var(--text)]/70"
           style={{ left: `calc(${markerPct}% - 1px)` }}

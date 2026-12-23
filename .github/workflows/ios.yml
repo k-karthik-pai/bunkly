@@ -70,22 +70,22 @@ jobs:
           xcrun simctl boot "$DEVICE" || true
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$APP"
-          xcrun simctl launch "$DEVICE" com.kovlen.bunkline
+          xcrun simctl launch "$DEVICE" com.kovlen.bunkly
           sleep 5
-          xcrun simctl io "$DEVICE" screenshot bunkline-ios.png
-          ditto -c -k --keepParent "$APP" Bunkline-simulator.zip
+          xcrun simctl io "$DEVICE" screenshot bunkly-ios.png
+          ditto -c -k --keepParent "$APP" Bunkly-simulator.zip
       - name: Build unsigned physical iPhone Release app
         working-directory: ios/App
         run: |
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-          ditto -c -k --keepParent build/Build/Products/Release-iphoneos/App.app Bunkline-device-unsigned.zip
+          ditto -c -k --keepParent build/Build/Products/Release-iphoneos/App.app Bunkly-device-unsigned.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: bunkline-ios
+          name: bunkly-ios
           path: |
-            ios/App/bunkline-ios.png
-            ios/App/Bunkline-simulator.zip
-            ios/App/Bunkline-device-unsigned.zip
+            ios/App/bunkly-ios.png
+            ios/App/Bunkly-simulator.zip
+            ios/App/Bunkly-device-unsigned.zip
           retention-days: 14

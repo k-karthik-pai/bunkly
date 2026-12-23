@@ -42,7 +42,7 @@ export function SettingsView() {
 
   const handleExportJson = async () => {
     const json = exportBackupJson(state);
-    const filename = `bunkline-backup-${todayIso()}.json`;
+    const filename = `bunkly-backup-${todayIso()}.json`;
     await exportTextFile(filename, json, 'application/json');
     notify('Backup exported', 'success');
   };
@@ -50,7 +50,7 @@ export function SettingsView() {
   const handleExportCsv = async () => {
     const csv = exportAttendanceCsv(state, activeSemester.id);
     const safeName = activeSemester.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const filename = `bunkline-${safeName || 'attendance'}-${todayIso()}.csv`;
+    const filename = `bunkly-${safeName || 'attendance'}-${todayIso()}.csv`;
     await exportTextFile(filename, csv, 'text/csv;charset=utf-8');
     notify('CSV exported', 'success');
   };
@@ -322,7 +322,7 @@ export function SettingsView() {
           <ShieldCheck className="h-4.5 w-4.5" />
         </div>
         <div className="space-y-1 text-xs text-[var(--text-secondary)] leading-relaxed">
-          <p className="text-sm font-semibold text-[var(--text)]">Bunkline by Kovlen</p>
+          <p className="text-sm font-semibold text-[var(--text)]">Bunkly by Kovlen</p>
           <p>
             Free, ad-free, open source under Apache 2.0. Zero accounts, zero analytics, zero cloud servers. Available on iOS, Android, and as an installable web app.
           </p>
@@ -433,7 +433,7 @@ export function SettingsView() {
 
       <ConfirmDialog
         open={confirmClearAll}
-        title="Clear all Bunkline data?"
+        title="Clear all Bunkly data?"
         description="Removes every semester, subject, timetable slot, and attendance record on this device and returns to setup."
         confirmLabel="Clear everything"
         danger

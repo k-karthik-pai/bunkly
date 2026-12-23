@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.kovlen.bunkline',
-  appName: 'Bunkline',
+  appId: 'com.kovlen.bunkly',
+  appName: 'Bunkly',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

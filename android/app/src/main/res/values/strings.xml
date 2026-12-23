@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Bunkline</string>
-    <string name="title_activity_main">Bunkline</string>
-    <string name="package_name">com.kovlen.bunkline</string>
-    <string name="custom_url_scheme">com.kovlen.bunkline</string>
+    <string name="app_name">Bunkly</string>
+    <string name="title_activity_main">Bunkly</string>
+    <string name="package_name">com.kovlen.bunkly</string>
+    <string name="custom_url_scheme">com.kovlen.bunkly</string>
 </resources>

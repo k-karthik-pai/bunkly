@@ -1,4 +1,4 @@
-# Bunkline
+# Bunkly
 
 **Kovlen’s free, ad-free college attendance tracker and safe-bunk planner for iOS, Android, and the web.** See which classes are scheduled today, log attendance in one tap, handle cancelled, extra, and swapped lectures, and know your exact attendance margin before skipping a class.
 
@@ -47,7 +47,7 @@ npm run build
 npm run check:free
 ```
 
-Once built or served over HTTPS (for example via GitHub Pages at [kovlen.github.io/bunkline](https://kovlen.github.io/bunkline/)), choose **Share → Add to Home Screen** on iPhone/iPad or **Install app** in Chrome on Android/desktop.
+Once built or served over HTTPS (for example via GitHub Pages at [kovlen.github.io/bunkly](https://kovlen.github.io/bunkly/)), choose **Share → Add to Home Screen** on iPhone/iPad or **Install app** in Chrome on Android/desktop.
 
 ### Android (native Capacitor app)
 
@@ -84,4 +84,4 @@ Select the `App` scheme and an iPhone simulator to run, or choose a signing team
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 - [Apache 2.0 license](LICENSE) and [third-party notices](NOTICE)
 
-Built with React, TypeScript, Tailwind CSS, Vite, Capacitor (`com.kovlen.bunkline`), and local Fontsource variable fonts. Zero external runtime network requests.
+Built with React, TypeScript, Tailwind CSS, Vite, Capacitor (`com.kovlen.bunkly`), and local Fontsource variable fonts. Zero external runtime network requests.

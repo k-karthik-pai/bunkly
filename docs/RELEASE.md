@@ -1,8 +1,8 @@
-# Releasing Bunkline
+# Releasing Bunkly
 
-Bunkline ships as three targets from one shared codebase (`com.kovlen.bunkline`):
+Bunkly ships as three targets from one shared codebase (`com.kovlen.bunkly`):
 
-1. **Web / PWA** — deployed automatically to GitHub Pages via `.github/workflows/pages.yml` (`https://kovlen.github.io/bunkline/`).
+1. **Web / PWA** — deployed automatically to GitHub Pages via `.github/workflows/pages.yml` (`https://kovlen.github.io/bunkly/`).
 2. **Android** — built with Capacitor + Gradle (`android/`).
 3. **iOS** — built with Capacitor + Swift Package Manager + Xcode (`ios/`).
 
@@ -27,7 +27,7 @@ Update `version` in `package.json`, `versionName` / `versionCode` in `android/ap
    npm run build && npx cap sync android
    ```
 2. Sign `android/app/build/outputs/bundle/release/app-release.aab` using your Play upload keystore (never commit keystores or passwords).
-3. Confirm in Play Console Data Safety that Bunkline collects and shares no user data and uses no ads.
+3. Confirm in Play Console Data Safety that Bunkly collects and shares no user data and uses no ads.
 
 ## iOS (Apple App Store)
 

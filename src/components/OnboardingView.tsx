@@ -40,7 +40,7 @@ export function OnboardingView({ onFinish }: { onFinish: () => void }) {
         <div className="flex items-center gap-3">
           <LogoMark size={40} />
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">Bunkline</h1>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">Bunkly</h1>
             <p className="text-xs text-[var(--text-secondary)]">By Kovlen · Free, offline, zero ads</p>
           </div>
         </div>

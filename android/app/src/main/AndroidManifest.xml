@@ -35,5 +35,5 @@
         </provider>
     </application>
 
-    <!-- Bunkline operates fully offline with zero network calls -->
+    <!-- Bunkly operates fully offline with zero network calls -->
 </manifest>

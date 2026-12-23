@@ -163,7 +163,7 @@ async function run() {
       if (swReady === 'ready') {
         await dCtx.setOffline(true);
         await dPage.reload({ waitUntil: 'domcontentloaded' });
-        await dPage.waitForSelector('text=Bunkline');
+        await dPage.waitForSelector('text=Bunkly');
         await dCtx.setOffline(false);
         console.log('Offline reload: OK');
       }

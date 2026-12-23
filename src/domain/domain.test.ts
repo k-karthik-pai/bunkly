@@ -271,8 +271,8 @@ describe('sample semester, insights, backup & CSV security', () => {
   it('rejects malformed or wrong-app backups cleanly', () => {
     expect(parseBackupJson('not json').ok).toBe(false);
     expect(parseBackupJson(JSON.stringify({ app: 'other', version: 1 })).ok).toBe(false);
-    expect(parseBackupJson(JSON.stringify({ app: 'bunkline', version: 99, state: {} })).ok).toBe(false);
-    expect(parseBackupJson(JSON.stringify({ app: 'bunkline', version: 1, state: { version: 1, semesters: [] } })).ok).toBe(false);
+    expect(parseBackupJson(JSON.stringify({ app: 'bunkly', version: 99, state: {} })).ok).toBe(false);
+    expect(parseBackupJson(JSON.stringify({ app: 'bunkly', version: 1, state: { version: 1, semesters: [] } })).ok).toBe(false);
   });
 
   it('escapes quotes and neutralizes CSV formula injection', () => {

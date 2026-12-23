@@ -26,7 +26,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: VITE_BASE=/bunkline/ npm run build
+      - run: VITE_BASE=/bunkly/ npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

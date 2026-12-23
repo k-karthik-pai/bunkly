@@ -1,4 +1,4 @@
-package com.kovlen.bunkline;
+package com.kovlen.bunkly;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

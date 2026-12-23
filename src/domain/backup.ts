@@ -17,7 +17,7 @@ import type {
 } from './types';
 
 export interface BackupPayload {
-  app: 'bunkline';
+  app: 'bunkly';
   version: 1;
   exportedAt: string;
   state: AppState;
@@ -273,7 +273,7 @@ export function validateAppState(raw: unknown): { ok: true; state: AppState; sum
 
 export function exportBackupJson(state: AppState): string {
   const payload: BackupPayload = {
-    app: 'bunkline',
+    app: 'bunkly',
     version: 1,
     exportedAt: new Date().toISOString(),
     state,
@@ -289,12 +289,12 @@ export function parseBackupJson(rawText: string): { ok: true; state: AppState; s
     return { ok: false, error: 'That file is not valid JSON.' };
   }
   if (!isRecord(parsed)) {
-    return { ok: false, error: 'Expected a Bunkline backup JSON object.' };
+    return { ok: false, error: 'Expected a Bunkly backup JSON object.' };
   }
-  // Support both wrapped `{ app: 'bunkline', state: ... }` and raw AppState objects
+  // Support both wrapped `{ app: 'bunkly', state: ... }` and raw AppState objects
   const candidate = isRecord(parsed.state) ? parsed.state : parsed;
-  if (parsed.app !== undefined && parsed.app !== 'bunkline') {
-    return { ok: false, error: 'This JSON file does not appear to be a Bunkline backup.' };
+  if (parsed.app !== undefined && parsed.app !== 'bunkly') {
+    return { ok: false, error: 'This JSON file does not appear to be a Bunkly backup.' };
   }
   return validateAppState(candidate);
 }
@@ -364,7 +364,7 @@ export function buildTextSummary(
   subjectLines: Array<{ code: string; name: string; attended: number; held: number; percentText: string; statusText: string }>,
 ): string {
   const lines = [
-    `Bunkline — ${semester.name}`,
+    `Bunkly — ${semester.name}`,
     `Overall: ${overallText}`,
     '',
     ...subjectLines.map(

@@ -1,12 +1,12 @@
-# Bunkline privacy
+# Bunkly privacy
 
-Bunkline works without a Kovlen account. The app has no advertising SDK, no analytics or telemetry service, no subscription wall, and no developer-run backend server.
+Bunkly works without a Kovlen account. The app has no advertising SDK, no analytics or telemetry service, no subscription wall, and no developer-run backend server.
 
 ## What stays on your device
 
 - Semesters, subjects, timetables, mid-semester baseline counts, attendance marks, substitutions, extra classes, holidays, notes, and appearance preferences are stored locally on your device (`localStorage` inside your browser or app sandbox).
 - Android builds omit the `INTERNET` permission. The web/PWA build precaches its local font, icon, script, and stylesheet assets via a Service Worker and makes zero external runtime requests.
-- iOS builds declare `NSPrivacyTracking = false` and collect no data (`NSPrivacyCollectedDataTypes = []`).
+- iOS includes `ios/App/App/PrivacyInfo.xcprivacy` declaring `NSPrivacyTracking = false` and `NSPrivacyCollectedDataTypes = []` (see [docs/RELEASE.md](docs/RELEASE.md) to verify target inclusion in Xcode before App Store upload).
 - Backups are created only when you tap **Export JSON backup** or **Export CSV**. On iOS and Android, files are passed to your operating system's share sheet; on the web, they are downloaded locally.
 
 ## Your controls
