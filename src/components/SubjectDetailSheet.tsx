@@ -6,23 +6,26 @@ import {
   ChevronRight,
   Pencil,
   RotateCcw,
+  Target,
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
   addMonths,
   formatMonthTitle,
+  formatShortDate,
   getMonthGrid,
   todayIso,
   WEEKDAY_SHORT,
 } from '../domain/dates';
+import { computeSubjectForecast } from '../domain/forecast';
 import {
   computeSubjectStats,
   formatPercent,
   formatStatusSummary,
   projectWhatIf,
 } from '../domain/math';
-import { summarizeDay } from '../domain/schedule';
+import { getEffectiveEntries, summarizeDay } from '../domain/schedule';
 import { getSubjectColor } from '../domain/theme';
 import type { Subject } from '../domain/types';
 import { AttendanceRing, ThresholdBar } from './ProgressBar';
@@ -48,15 +51,17 @@ export function SubjectDetailSheet({
   const now = useMemo(() => new Date(), []);
   const [calYm, setCalYm] = useState({ year: now.getFullYear(), monthIndex0: now.getMonth() });
 
+  const today = todayIso();
+
   const stats = useMemo(() => {
     if (!subject) return null;
     return computeSubjectStats(
       subject,
-      Object.values(state.entries),
+      getEffectiveEntries(state, activeSemester, today),
       activeSemester.defaultTargetPercent,
       state.settings.dutyPolicy,
     );
-  }, [subject, state.entries, activeSemester.defaultTargetPercent, state.settings.dutyPolicy]);
+  }, [subject, state, activeSemester, today]);
 
   const projected = useMemo(() => {
     if (!stats) return null;
@@ -64,11 +69,19 @@ export function SubjectDetailSheet({
   }, [stats, addAttend, addBunk]);
 
   const grid = useMemo(() => getMonthGrid(calYm.year, calYm.monthIndex0), [calYm]);
-  const today = todayIso();
 
-  if (!subject || !stats || !projected) return null;
+  const forecast = useMemo(() => {
+    if (!subject || !stats) return null;
+    return computeSubjectForecast(state, activeSemester, subject, stats, today);
+  }, [state, activeSemester, subject, stats, today]);
+
+  if (!subject || !stats || !projected || !forecast) return null;
   const colorMeta = getSubjectColor(subject.color);
   const hasWhatIf = addAttend > 0 || addBunk > 0;
+  const sessionNote =
+    subject.defaultUnits > 1 && stats.safeBunks !== null && stats.safeBunks >= subject.defaultUnits
+      ? ` (${Math.floor(stats.safeBunks / subject.defaultUnits)} × ${subject.defaultUnits}h sessions)`
+      : '';
 
   return (
     <>
@@ -113,15 +126,53 @@ export function SubjectDetailSheet({
                 <span>Present: {stats.presentUnits}</span>
                 <span>Absent: {stats.absentUnits}</span>
                 {stats.dutyUnits > 0 && <span>Duty: {stats.dutyUnits}</span>}
+                {stats.medicalUnits > 0 && <span>Medical: {stats.medicalUnits}</span>}
                 {stats.cancelledUnits > 0 && <span>Cancelled: {stats.cancelledUnits}</span>}
                 {subject.initialHeld > 0 && (
                   <span>
                     Baseline: {subject.initialAttended}/{subject.initialHeld}
                   </span>
                 )}
+                {sessionNote && <span className="font-medium text-[var(--text)]">{sessionNote.trim()}</span>}
               </div>
             </div>
           </div>
+
+          {/* Semester Forecast */}
+          {forecast.hasRemaining && (
+            <div
+              className={`rounded-2xl border p-3.5 flex items-start gap-3 ${
+                forecast.salvageable
+                  ? 'bg-[var(--bg)] border-[var(--border)]'
+                  : 'bg-[var(--below-soft)]/50 border-[var(--below-border)]'
+              }`}
+            >
+              <div
+                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  forecast.salvageable
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                    : 'bg-[var(--below-soft)] text-[var(--below)]'
+                }`}
+              >
+                <Target className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 space-y-0.5 text-xs">
+                <p className="font-semibold text-[var(--text)]">
+                  Semester forecast · through {formatShortDate(activeSemester.endDate)}
+                </p>
+                <p className="text-[var(--text-secondary)] tabular-nums">
+                  {forecast.remainingUnits} scheduled {forecast.remainingUnits === 1 ? 'unit' : 'units'} remaining (
+                  {forecast.remainingSessions} {forecast.remainingSessions === 1 ? 'class' : 'classes'}) · Max possible:{' '}
+                  <strong className="text-[var(--text)]">{formatPercent(forecast.maxPossiblePercent, 1)}</strong>
+                </p>
+                <p className={forecast.salvageable ? 'text-[var(--safe)] font-medium tabular-nums' : 'text-[var(--below)] font-medium'}>
+                  {forecast.salvageable
+                    ? `Attend at least ${forecast.minAttendNeeded} of ${forecast.remainingUnits} to finish ≥ ${stats.targetPercent}% (can skip up to ${forecast.canSkipRemaining}).`
+                    : `Even attending every remaining class ends below ${stats.targetPercent}%.`}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Interactive What-If Planner */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3.5">

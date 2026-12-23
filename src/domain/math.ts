@@ -29,6 +29,7 @@ export function computeStatsFromCounts(params: {
   absentUnits?: number;
   cancelledUnits?: number;
   dutyUnits?: number;
+  medicalUnits?: number;
 }): AttendanceStats {
   const targetPercent = clampTargetPercent(params.targetPercent);
   const bp = targetToBasisPoints(targetPercent);
@@ -38,6 +39,7 @@ export function computeStatsFromCounts(params: {
   const absentUnits = params.absentUnits ?? held - attended;
   const cancelledUnits = params.cancelledUnits ?? 0;
   const dutyUnits = params.dutyUnits ?? 0;
+  const medicalUnits = params.medicalUnits ?? 0;
 
   if (held === 0) {
     return {
@@ -47,6 +49,7 @@ export function computeStatsFromCounts(params: {
       absentUnits,
       cancelledUnits,
       dutyUnits,
+      medicalUnits,
       targetPercent,
       percent: null,
       tier: 'empty',
@@ -94,6 +97,7 @@ export function computeStatsFromCounts(params: {
     absentUnits,
     cancelledUnits,
     dutyUnits,
+    medicalUnits,
     targetPercent,
     percent,
     tier,
@@ -114,11 +118,13 @@ export function tallyEntries(
   absentUnits: number;
   cancelledUnits: number;
   dutyUnits: number;
+  medicalUnits: number;
 } {
   let presentUnits = 0;
   let absentUnits = 0;
   let cancelledUnits = 0;
   let dutyUnits = 0;
+  let medicalUnits = 0;
 
   for (const entry of entries) {
     const u = Math.max(1, Math.round(entry.units || 1));
@@ -133,7 +139,8 @@ export function tallyEntries(
         cancelledUnits += u;
         break;
       case 'duty':
-        dutyUnits += u;
+        if (entry.leaveKind === 'medical') medicalUnits += u;
+        else dutyUnits += u;
         break;
       case 'unmarked':
         break;
@@ -141,10 +148,11 @@ export function tallyEntries(
   }
 
   const countsDuty = dutyPolicy === 'count_as_present';
-  const attended = presentUnits + (countsDuty ? dutyUnits : 0);
-  const held = presentUnits + absentUnits + (countsDuty ? dutyUnits : 0);
+  const leaveUnits = dutyUnits + medicalUnits;
+  const attended = presentUnits + (countsDuty ? leaveUnits : 0);
+  const held = presentUnits + absentUnits + (countsDuty ? leaveUnits : 0);
 
-  return { attended, held, presentUnits, absentUnits, cancelledUnits, dutyUnits };
+  return { attended, held, presentUnits, absentUnits, cancelledUnits, dutyUnits, medicalUnits };
 }
 
 export function computeSubjectStats(
@@ -171,6 +179,7 @@ export function computeSubjectStats(
     absentUnits: tally.absentUnits,
     cancelledUnits: tally.cancelledUnits,
     dutyUnits: tally.dutyUnits,
+    medicalUnits: tally.medicalUnits,
   });
 }
 
@@ -208,6 +217,7 @@ export function computeOverallStats(
     absentUnits: tally.absentUnits,
     cancelledUnits: tally.cancelledUnits,
     dutyUnits: tally.dutyUnits,
+    medicalUnits: tally.medicalUnits,
   });
 }
 
@@ -226,6 +236,7 @@ export function projectWhatIf(
     absentUnits: stats.absentUnits + bunk,
     cancelledUnits: stats.cancelledUnits,
     dutyUnits: stats.dutyUnits,
+    medicalUnits: stats.medicalUnits,
   });
 }
 

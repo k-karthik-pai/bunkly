@@ -16,6 +16,12 @@ export type SubjectColorId =
 
 export type DutyLeavePolicy = 'count_as_present' | 'exclude';
 
+export type LeaveKind = 'duty' | 'medical';
+
+export type TrackingMode = 'manual' | 'auto_present';
+
+export type PlannerItemKind = 'exam' | 'assignment' | 'quiz';
+
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type AccentPalette = 'slate' | 'pine' | 'terracotta' | 'cobalt' | 'plum';
@@ -78,8 +84,22 @@ export interface AttendanceEntry {
   room?: string;
   units: number;
   status: EntryStatus;
+  /** Distinguishes Duty Leave vs Medical Leave when status === 'duty'. */
+  leaveKind?: LeaveKind;
   note?: string;
   updatedAt: string;
+}
+
+export interface PlannerItem {
+  id: string;
+  semesterId: string;
+  subjectId?: string;
+  kind: PlannerItemKind;
+  title: string;
+  dueDate: string; // YYYY-MM-DD
+  note?: string;
+  completed: boolean;
+  createdAt: string;
 }
 
 export interface Semester {
@@ -90,6 +110,8 @@ export interface Semester {
   defaultTargetPercent: number;
   /** Map of YYYY-MM-DD -> holiday label */
   holidays: Record<string, string>;
+  /** Make-up day overrides: YYYY-MM-DD -> weekday timetable to follow (0=Sun..6=Sat). */
+  dayOverrides?: Record<string, DayOfWeek>;
   archived: boolean;
   createdAt: string;
 }
@@ -98,6 +120,7 @@ export interface AppSettings {
   theme: ThemeMode;
   accent: AccentPalette;
   dutyPolicy: DutyLeavePolicy;
+  trackingMode?: TrackingMode;
   showSunday: boolean;
   timeFormat: '12h' | '24h';
   haptics: boolean;
@@ -113,6 +136,7 @@ export interface AppState {
   subjects: Record<string, Subject>;
   slots: Record<string, TimetableSlot>;
   entries: Record<string, AttendanceEntry>;
+  tasks?: Record<string, PlannerItem>;
   settings: AppSettings;
 }
 
@@ -130,6 +154,11 @@ export interface ResolvedDayClass {
   room?: string;
   units: number;
   status: EntryStatus;
+  leaveKind?: LeaveKind;
+  /** True when status is implicitly treated as present via Auto-Present tracking mode. */
+  isAutoPresent?: boolean;
+  /** Non-null when this date follows another weekday's timetable (make-up day). */
+  followedWeekday?: DayOfWeek;
   note?: string;
 }
 
@@ -142,6 +171,7 @@ export interface AttendanceStats {
   absentUnits: number;
   cancelledUnits: number;
   dutyUnits: number;
+  medicalUnits: number;
   targetPercent: number;
   /** Exact floating percentage 0..100, or null when held === 0. */
   percent: number | null;

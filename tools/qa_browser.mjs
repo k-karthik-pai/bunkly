@@ -98,12 +98,29 @@ async function run() {
         await dPage.waitForTimeout(150);
       }
 
+      // Open Leave Planner sheet and capture screenshot
+      await dPage.getByRole('button', { name: 'Plan leave' }).click();
+      await dPage.waitForSelector('text=Trip & leave planner');
+      await dPage.getByRole('dialog').getByRole('button', { name: 'Next 3 days' }).click();
+      await dPage.waitForTimeout(200);
+      await dPage.screenshot({ path: path.join(outDir, 'desktop-leave-planner.png') });
+      await dPage.keyboard.press('Escape');
+      await dPage.waitForTimeout(150);
+
       // Open Extra class sheet, add an extra class, verify it renders
       await dPage.getByRole('button', { name: 'Extra class' }).click();
       await dPage.waitForSelector('text=Add extra class');
       await dPage.getByRole('dialog').getByRole('button', { name: 'Add extra class' }).click();
       await dPage.waitForTimeout(200);
       await assertNoOverflow(dPage, 'desktop-today-after-extra');
+
+      // Test Make-up day override
+      await dPage.getByRole('button', { name: 'Make-up day' }).click();
+      await dPage.waitForSelector('text=Make-up day timetable');
+      await dPage.getByRole('dialog').getByRole('button', { name: 'Mon' }).click();
+      await dPage.waitForSelector('text=Following Mon');
+      await dPage.getByRole('button', { name: /Following Mon/ }).click();
+      await dPage.waitForTimeout(150);
 
       // Switch to Subjects
       await dPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Subjects' }).click();
@@ -112,8 +129,9 @@ async function run() {
       await assertNoOverflow(dPage, 'desktop-subjects-light');
       await dPage.screenshot({ path: path.join(outDir, 'desktop-subjects-light.png') });
 
-      // Open Subject Detail Sheet (Linear Algebra or Data Structures) -> test What-If simulator
+      // Open Subject Detail Sheet (Linear Algebra) -> verify Semester Forecast & What-If simulator
       await dPage.getByRole('button', { name: /Linear Algebra/i }).click();
+      await dPage.waitForSelector('text=Semester forecast');
       await dPage.waitForSelector('text=What-if simulator');
       await dPage.getByRole('dialog').getByRole('button', { name: '+5' }).first().click();
       await dPage.waitForTimeout(200);
@@ -121,16 +139,21 @@ async function run() {
       await dPage.keyboard.press('Escape');
       await dPage.waitForTimeout(150);
 
-      // Switch to Timetable (desktop weekly grid!)
+      // Switch to Timetable (desktop weekly grid + Share/Import sheet!)
       await dPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Timetable' }).click();
       await dPage.waitForSelector('text=Add slot');
       await dPage.waitForTimeout(200);
       await assertNoOverflow(dPage, 'desktop-timetable-light');
       await dPage.screenshot({ path: path.join(outDir, 'desktop-timetable-light.png') });
+      await dPage.getByRole('button', { name: 'Share / Import' }).click();
+      await dPage.waitForSelector('text=Share or import timetable');
+      await dPage.keyboard.press('Escape');
+      await dPage.waitForTimeout(150);
 
-      // Switch to Calendar
+      // Switch to Calendar (verify Exams & deadlines + Subject comparison!)
       await dPage.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Calendar' }).click();
-      await dPage.waitForSelector('text=Current streak');
+      await dPage.waitForSelector('text=Exams & deadlines');
+      await dPage.waitForSelector('text=Subject comparison');
       await dPage.waitForTimeout(200);
       await assertNoOverflow(dPage, 'desktop-calendar-light');
       await dPage.screenshot({ path: path.join(outDir, 'desktop-calendar-light.png') });

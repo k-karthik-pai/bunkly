@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Ban,
   CalendarOff,
+  CalendarRange,
   Check,
   CheckCheck,
   ChevronLeft,
@@ -13,26 +14,35 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  StickyNote,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
   addDays,
+  diffDays,
   formatReadableDate,
   formatRelativeDay,
   formatShortDate,
   formatTime,
   getWeekDates,
+  MONDAY_FIRST_DAYS,
   todayIso,
+  WEEKDAY_LONG,
   WEEKDAY_SHORT,
 } from '../domain/dates';
-import { computeSubjectStats, formatPercent, formatStatusSummary } from '../domain/math';
-import { findUnmarkedBacklog, resolveDayClasses, summarizeDay } from '../domain/schedule';
+import { getLiveSlotBadge } from '../domain/forecast';
+import { computeSubjectStats, formatPercent, formatStatusSummary, projectWhatIf } from '../domain/math';
+import { findUnmarkedBacklog, getEffectiveEntries, resolveDayClasses, summarizeDay } from '../domain/schedule';
 import { getSubjectColor } from '../domain/theme';
 import type { EntryStatus, ResolvedDayClass } from '../domain/types';
 import { triggerHaptic } from '../services/native';
+import { CatchUpSheet } from './CatchUpSheet';
 import { ExtraClassSheet, SlotActionSheet } from './ExtraClassSheet';
-import { Button, Card, ConfirmDialog } from './ui';
+import { LeavePlannerSheet } from './LeavePlannerSheet';
+import { SubjectDetailSheet } from './SubjectDetailSheet';
+import { SubjectFormSheet } from './SubjectFormSheet';
+import { Button, Card, ConfirmDialog, Sheet } from './ui';
 
 const STATUS_BUTTONS: Array<{ status: 'present' | 'absent' | 'cancelled' | 'duty'; short: string; label: string }> = [
   { status: 'present', short: 'P', label: 'Present' },
@@ -58,23 +68,48 @@ export function TodayView({
   const [editingExtra, setEditingExtra] = useState<ResolvedDayClass | null>(null);
   const [slotActionItem, setSlotActionItem] = useState<ResolvedDayClass | null>(null);
   const [confirmResetDay, setConfirmResetDay] = useState(false);
+  const [catchUpOpen, setCatchUpOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [inspectSubjectId, setInspectSubjectId] = useState<string | null>(null);
+  const [editSubjectOpen, setEditSubjectOpen] = useState(false);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const now = useMemo(() => new Date(), []);
 
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
   const visibleWeekDates = state.settings.showSunday ? weekDates : weekDates.slice(0, 6);
   const dayClasses = useMemo(
-    () => resolveDayClasses(state, activeSemester.id, selectedDate),
-    [state, activeSemester.id, selectedDate],
+    () => resolveDayClasses(state, activeSemester.id, selectedDate, today),
+    [state, activeSemester.id, selectedDate, today],
   );
   const backlog = useMemo(
     () => findUnmarkedBacklog(state, activeSemester, today),
     [state, activeSemester, today],
+  );
+  const dayOverride = activeSemester.dayOverrides?.[selectedDate];
+  const isAutoMode = state.settings.trackingMode === 'auto_present';
+
+  const upcomingSoonTasks = useMemo(
+    () =>
+      Object.values(state.tasks ?? {})
+        .filter(
+          (t) =>
+            t.semesterId === activeSemester.id &&
+            !t.completed &&
+            t.dueDate >= today &&
+            diffDays(today, t.dueDate) <= 3,
+        )
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+    [state.tasks, activeSemester.id, today],
   );
 
   const allSubjects = useMemo(
     () => Object.values(state.subjects).filter((s) => s.semesterId === activeSemester.id),
     [state.subjects, activeSemester.id],
   );
-  const allEntries = useMemo(() => Object.values(state.entries), [state.entries]);
+  const allEntries = useMemo(
+    () => getEffectiveEntries(state, activeSemester, today),
+    [state, activeSemester, today],
+  );
 
   const subjectStatsMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeSubjectStats>>();
@@ -201,6 +236,12 @@ export function TodayView({
             onChange={(e) => e.target.value && onSelectDate(e.target.value)}
             className="h-8 px-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] tabular-nums cursor-pointer"
           />
+          {activeCount > 0 && (
+            <Button variant="secondary" size="sm" aria-label="Plan leave" onClick={() => setLeaveOpen(true)}>
+              <CalendarRange className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Plan leave</span>
+            </Button>
+          )}
           <Button
             variant="primary"
             size="sm"
@@ -231,7 +272,7 @@ export function TodayView({
           {visibleWeekDates.map((iso) => {
             const isSelected = iso === selectedDate;
             const isToday = iso === today;
-            const sum = summarizeDay(state, activeSemester, iso);
+            const sum = summarizeDay(state, activeSemester, iso, undefined, today);
             const dow = new Date(`${iso}T12:00:00`).getDay();
             const dayNum = Number(iso.slice(8, 10));
 
@@ -295,10 +336,10 @@ export function TodayView({
       </Card>
 
       {/* Unmarked Backlog Banner */}
-      {backlog.dates.length > 0 && !backlog.dates.includes(selectedDate) && (
+      {backlog.dates.length > 0 && (
         <button
           type="button"
-          onClick={() => onSelectDate(backlog.dates[backlog.dates.length - 1]!)}
+          onClick={() => setCatchUpOpen(true)}
           className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--caution-soft)] border border-[var(--caution-border)] text-xs text-[var(--caution)] font-medium cursor-pointer hover:brightness-98 transition"
         >
           <span className="flex items-center gap-2 text-left">
@@ -312,23 +353,56 @@ export function TodayView({
         </button>
       )}
 
+      {/* Upcoming Exam / Deadline reminder (only when due within 3 days) */}
+      {selectedDate === today && upcomingSoonTasks.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-[var(--duty-soft)] border border-[var(--duty-border)] text-xs text-[var(--duty)] font-medium">
+          <span className="truncate">
+            Upcoming: <strong>{upcomingSoonTasks[0]!.title}</strong> ·{' '}
+            {formatRelativeDay(upcomingSoonTasks[0]!.dueDate, today) ?? formatShortDate(upcomingSoonTasks[0]!.dueDate)}
+            {upcomingSoonTasks.length > 1 ? ` (+${upcomingSoonTasks.length - 1} more in Calendar)` : ''}
+          </span>
+        </div>
+      )}
+
       {/* Action Bar */}
-      {(dayClasses.length > 0 || holidayLabel) && (
+      {(dayClasses.length > 0 || holidayLabel || dayOverride !== undefined || activeCount > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-[var(--text-secondary)] tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
             {holidayLabel ? (
               <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text)]">
                 <CalendarOff className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                 {holidayLabel}
               </span>
-            ) : (
+            ) : dayClasses.length > 0 ? (
               <span>
                 {markedCount} of {dayClasses.length} logged
+                {isAutoMode ? ' · Auto-present' : ''}
               </span>
+            ) : null}
+            {dayOverride !== undefined && (
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch(
+                    { type: 'SET_DAY_OVERRIDE', semesterId: activeSemester.id, date: selectedDate, weekday: null },
+                    'Reverted to normal weekday timetable',
+                  )
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--caution-soft)] text-[var(--caution)] font-semibold cursor-pointer"
+                title="Click to revert to normal weekday schedule"
+              >
+                Following {WEEKDAY_SHORT[dayOverride]} ×
+              </button>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {activeCount > 0 && slotCount > 0 && (
+              <Button size="sm" variant="ghost" aria-label="Make-up day timetable" onClick={() => setOverrideOpen(true)}>
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Make-up day</span>
+              </Button>
+            )}
             <Button
               size="sm"
               variant={holidayLabel ? 'secondary' : 'ghost'}
@@ -344,13 +418,15 @@ export function TodayView({
             </Button>
             {dayClasses.length > 0 && (
               <>
-                <Button size="sm" variant="secondary" onClick={() => handleBulk('present')}>
+                <Button size="sm" variant="secondary" aria-label="All present" onClick={() => handleBulk('present')}>
                   <CheckCheck className="h-3.5 w-3.5" />
-                  All present
+                  <span className="sm:hidden">All P</span>
+                  <span className="hidden sm:inline">All present</span>
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => handleBulk('cancelled')}>
+                <Button size="sm" variant="ghost" aria-label="All cancelled" onClick={() => handleBulk('cancelled')}>
                   <Ban className="h-3.5 w-3.5" />
-                  All cancelled
+                  <span className="sm:hidden">All C</span>
+                  <span className="hidden sm:inline">All cancelled</span>
                 </Button>
                 {markedCount > 0 && (
                   <Button size="sm" variant="ghost" aria-label="Reset day" onClick={() => setConfirmResetDay(true)}>
@@ -421,6 +497,9 @@ export function TodayView({
             const origSubject = state.subjects[item.originalSubjectId];
             const stats = subjectStatsMap.get(subject.id);
             const colorMeta = getSubjectColor(subject.color);
+            const liveBadge = getLiveSlotBadge(selectedDate, item.startTime, item.endTime, now, today);
+            const ifPresent = stats && item.status === 'unmarked' ? projectWhatIf(stats, item.units, 0) : null;
+            const ifAbsent = stats && item.status === 'unmarked' ? projectWhatIf(stats, 0, item.units) : null;
 
             const cardBorder =
               item.status === 'present'
@@ -451,6 +530,16 @@ export function TodayView({
                           {item.room && (
                             <span className="text-[11px] text-[var(--text-muted)]">· {item.room}</span>
                           )}
+                          {liveBadge === 'now' && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--safe-soft)] text-[var(--safe)]">
+                              Live now
+                            </span>
+                          )}
+                          {liveBadge === 'next' && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                              Up next
+                            </span>
+                          )}
                           {item.units > 1 && (
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--bg-subtle)] text-[var(--text-secondary)] tabular-nums">
                               {item.units}h
@@ -461,6 +550,16 @@ export function TodayView({
                               Extra
                             </span>
                           )}
+                          {item.isAutoPresent && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--safe-soft)] text-[var(--safe)]">
+                              Auto P
+                            </span>
+                          )}
+                          {item.status === 'duty' && item.leaveKind === 'medical' && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--duty-soft)] text-[var(--duty)]">
+                              ML
+                            </span>
+                          )}
                           {item.isSubstituted && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[var(--caution-soft)] text-[var(--caution)]">
                               <ArrowLeftRight className="h-2.5 w-2.5" />
@@ -469,7 +568,13 @@ export function TodayView({
                           )}
                         </div>
                         <h3 className="text-base font-semibold text-[var(--text)] leading-snug">
-                          {subject.name}
+                          <button
+                            type="button"
+                            onClick={() => setInspectSubjectId(subject.id)}
+                            className="text-left hover:text-[var(--accent-text)] hover:underline underline-offset-2 cursor-pointer transition-colors"
+                          >
+                            {subject.name}
+                          </button>
                           {subject.code && (
                             <span className="text-xs font-normal text-[var(--text-muted)] ml-2">
                               {subject.code}
@@ -497,10 +602,18 @@ export function TodayView({
                             <span className="text-[var(--text-secondary)]">
                               {formatStatusSummary(stats)}
                             </span>
+                            {ifPresent && ifAbsent && (
+                              <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">
+                                · P→{formatPercent(ifPresent.percent, 1)} · A→{formatPercent(ifAbsent.percent, 1)}
+                              </span>
+                            )}
                           </div>
                         )}
                         {item.note && (
-                          <p className="text-xs text-[var(--text-secondary)] italic">{item.note}</p>
+                          <p className="text-xs text-[var(--text-secondary)] italic flex items-center gap-1.5">
+                            <StickyNote className="h-3 w-3 shrink-0 opacity-70" />
+                            <span>{item.note}</span>
+                          </p>
                         )}
                       </div>
 
@@ -593,6 +706,90 @@ export function TodayView({
         }}
         onCancel={() => setConfirmResetDay(false)}
       />
+
+      <CatchUpSheet
+        open={catchUpOpen}
+        onClose={() => setCatchUpOpen(false)}
+        dates={backlog.dates}
+        onOpenDate={onSelectDate}
+      />
+
+      <LeavePlannerSheet
+        open={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        initialDate={addDays(today, 1)}
+      />
+
+      <SubjectDetailSheet
+        subject={inspectSubjectId ? state.subjects[inspectSubjectId] ?? null : null}
+        onClose={() => setInspectSubjectId(null)}
+        onEdit={() => {
+          setEditSubjectOpen(true);
+        }}
+        onOpenDate={onSelectDate}
+      />
+
+      <SubjectFormSheet
+        open={editSubjectOpen}
+        onClose={() => setEditSubjectOpen(false)}
+        editing={inspectSubjectId ? state.subjects[inspectSubjectId] ?? null : null}
+      />
+
+      <Sheet
+        open={overrideOpen}
+        onClose={() => setOverrideOpen(false)}
+        title="Make-up day timetable"
+        subtitle={`Choose which weekday's schedule ${formatReadableDate(selectedDate)} should follow.`}
+        maxWidth="max-w-sm"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            {MONDAY_FIRST_DAYS.map((wd) => {
+              const active = dayOverride === wd;
+              return (
+                <button
+                  key={wd}
+                  type="button"
+                  onClick={() => {
+                    dispatch(
+                      { type: 'SET_DAY_OVERRIDE', semesterId: activeSemester.id, date: selectedDate, weekday: wd },
+                      `Following ${WEEKDAY_LONG[wd]} schedule`,
+                    );
+                    setOverrideOpen(false);
+                  }}
+                  className={`h-10 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] border-[var(--accent)]'
+                      : 'bg-[var(--bg)] text-[var(--text)] border-[var(--border)] hover:bg-[var(--surface-hover)]'
+                  }`}
+                >
+                  {WEEKDAY_SHORT[wd]}
+                </button>
+              );
+            })}
+          </div>
+          {dayOverride !== undefined && (
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                dispatch(
+                  { type: 'SET_DAY_OVERRIDE', semesterId: activeSemester.id, date: selectedDate, weekday: null },
+                  'Reverted to normal weekday timetable',
+                );
+                setOverrideOpen(false);
+              }}
+            >
+              Revert to normal weekday
+            </Button>
+          )}
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setOverrideOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 }

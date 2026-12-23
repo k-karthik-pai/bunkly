@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, Copy, Plus } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarPlus, Copy, Plus, Share2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
   formatTime,
@@ -8,14 +8,17 @@ import {
   WEEKDAY_LONG,
   WEEKDAY_SHORT,
 } from '../domain/dates';
+import { exportTimetableIcs } from '../domain/ics';
 import { detectTimetableConflicts } from '../domain/schedule';
 import { getSubjectColor } from '../domain/theme';
+import { decodeTimetableShareCode, encodeTimetableShareCode, type SharedTimetablePayload } from '../domain/timetableShare';
 import type { DayOfWeek, TimetableSlot } from '../domain/types';
+import { exportTextFile, shareOrCopyText } from '../services/native';
 import { SlotFormSheet } from './SlotFormSheet';
 import { Button, Card, Sheet } from './ui';
 
 export function TimetableView({ onGoToSubjects }: { onGoToSubjects: () => void }) {
-  const { state, activeSemester, dispatch } = useStore();
+  const { state, activeSemester, dispatch, notify } = useStore();
   const visibleDays = state.settings.showSunday ? MONDAY_FIRST_DAYS : MONDAY_FIRST_DAYS.slice(0, 6);
   const initialDay = (() => {
     const d = new Date().getDay() as DayOfWeek;
@@ -28,6 +31,10 @@ export function TimetableView({ onGoToSubjects }: { onGoToSubjects: () => void }
   const [slotDefaultDay, setSlotDefaultDay] = useState<DayOfWeek>(initialDay);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyTargets, setCopyTargets] = useState<DayOfWeek[]>([]);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [importCode, setImportCode] = useState('');
+  const [importError, setImportError] = useState('');
+  const [decodedPreview, setDecodedPreview] = useState<SharedTimetablePayload | null>(null);
 
   const subjects = useMemo(
     () => Object.values(state.subjects).filter((s) => s.semesterId === activeSemester.id && !s.archived),
@@ -121,7 +128,35 @@ export function TimetableView({ onGoToSubjects }: { onGoToSubjects: () => void }
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text)] mt-0.5">Timetable</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setImportCode('');
+              setImportError('');
+              setDecodedPreview(null);
+              setShareOpen(true);
+            }}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Share / Import</span>
+          </Button>
+          {slots.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={async () => {
+                const ics = exportTimetableIcs(state, activeSemester);
+                const slug = activeSemester.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                await exportTextFile(`bunkly-${slug || 'timetable'}.ics`, ics, 'text/calendar;charset=utf-8');
+                notify('Exported .ics calendar file', 'success');
+              }}
+            >
+              <CalendarPlus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">.ics</span>
+            </Button>
+          )}
           {slotsForDay(selectedDay).length > 0 && (
             <Button
               variant="secondary"
@@ -342,6 +377,120 @@ export function TimetableView({ onGoToSubjects }: { onGoToSubjects: () => void }
             >
               Copy slots
             </Button>
+          </div>
+        </div>
+      </Sheet>
+      <Sheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title="Share or import timetable"
+        subtitle="Share subjects & class times only — your personal attendance marks are never included."
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-5">
+          {subjects.length > 0 && (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--text)]">Share this semester&apos;s timetable</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Send this compact code to classmates so they can import all {subjects.length} subjects and {slots.length} weekly slots in one tap.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={async () => {
+                    const code = encodeTimetableShareCode(state, activeSemester);
+                    const res = await shareOrCopyText(`${activeSemester.name} Timetable (Bunkly)`, code);
+                    if (res === 'copied') notify('Copied timetable share code', 'success');
+                    else if (res === 'failed') notify('Could not copy share code', 'danger');
+                  }}
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Copy share code
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-[var(--text)]">Import a classmate&apos;s share code</p>
+            <textarea
+              rows={3}
+              value={importCode}
+              onChange={(e) => {
+                setImportCode(e.target.value);
+                setImportError('');
+                setDecodedPreview(null);
+              }}
+              placeholder="Paste a BUNKLY1:... code here"
+              className="w-full p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)] text-xs font-mono-num text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+            />
+            {importError && <p className="text-xs font-medium text-[var(--below)]">{importError}</p>}
+
+            {!decodedPreview ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!importCode.trim()}
+                onClick={() => {
+                  const res = decodeTimetableShareCode(importCode);
+                  if (!res.ok) {
+                    setImportError(res.error);
+                    return;
+                  }
+                  setDecodedPreview(res.payload);
+                }}
+              >
+                Preview timetable
+              </Button>
+            ) : (
+              <div className="rounded-2xl border border-[var(--safe-border)] bg-[var(--safe-soft)]/40 p-3.5 space-y-3">
+                <div className="text-xs text-[var(--text)] space-y-0.5">
+                  <p className="font-semibold">{decodedPreview.name}</p>
+                  <p className="text-[var(--text-secondary)]">
+                    {decodedPreview.subjects.length} subjects · {decodedPreview.slots.length} weekly slots · Goal {decodedPreview.target}%
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      dispatch(
+                        {
+                          type: 'IMPORT_TIMETABLE_SHARE',
+                          semesterId: activeSemester.id,
+                          payload: decodedPreview,
+                          mode: 'new_semester',
+                        },
+                        `Imported ${decodedPreview.name}`,
+                      );
+                      setShareOpen(false);
+                    }}
+                  >
+                    Import as new semester
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      dispatch(
+                        {
+                          type: 'IMPORT_TIMETABLE_SHARE',
+                          semesterId: activeSemester.id,
+                          payload: decodedPreview,
+                          mode: 'merge',
+                        },
+                        'Merged timetable into current semester',
+                      );
+                      setShareOpen(false);
+                    }}
+                  >
+                    Merge into active
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Sheet>

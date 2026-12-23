@@ -26,8 +26,13 @@ export function getActiveSemester(state: AppState): Semester {
   );
 }
 
-export function isSlotActiveOnDate(slot: TimetableSlot, date: string): boolean {
-  if (slot.dayOfWeek !== getDayOfWeek(date)) return false;
+export function isSlotActiveOnDate(
+  slot: TimetableSlot,
+  date: string,
+  overrideWeekday?: DayOfWeek,
+): boolean {
+  const effectiveDow = overrideWeekday ?? getDayOfWeek(date);
+  if (slot.dayOfWeek !== effectiveDow) return false;
   if (slot.effectiveFrom && date < slot.effectiveFrom) return false;
   if (slot.effectiveUntil && date > slot.effectiveUntil) return false;
   return true;
@@ -35,17 +40,25 @@ export function isSlotActiveOnDate(slot: TimetableSlot, date: string): boolean {
 
 /**
  * Resolves the exact list of classes shown on a given date:
- * - recurring timetable slots active on that weekday (unless archived with no recorded entry)
+ * - recurring timetable slots active on that weekday (respecting make-up day overrides)
  * - overlaid with saved attendance entries (marks, cancellations, substitutions)
  * - plus any extra classes logged for that date
+ * - in Auto-Present mode, unmarked non-holiday scheduled slots on/before refToday implicitly count as Present
  * Sorted chronologically by start time, then subject name.
  */
 export function resolveDayClasses(
   state: AppState,
   semesterId: string,
   date: string,
+  refToday?: string,
 ): ResolvedDayClass[] {
   const results: ResolvedDayClass[] = [];
+  const semester = state.semesters.find((s) => s.id === semesterId);
+  const overrideWeekday = semester?.dayOverrides?.[date];
+  const isHoliday = Boolean(semester?.holidays[date]);
+  const autoPresentEnabled =
+    state.settings.trackingMode === 'auto_present' && !isHoliday && Boolean(refToday && date <= refToday);
+
   const slots = Object.values(state.slots).filter((s) => s.semesterId === semesterId);
   const semesterEntries = Object.values(state.entries).filter(
     (e) => e.semesterId === semesterId && e.date === date,
@@ -62,7 +75,7 @@ export function resolveDayClasses(
   }
 
   for (const slot of slots) {
-    if (!isSlotActiveOnDate(slot, date)) continue;
+    if (!isSlotActiveOnDate(slot, date, overrideWeekday)) continue;
     const entry = entryBySlot.get(slot.id);
     entryBySlot.delete(slot.id);
     const originalSubject = state.subjects[slot.subjectId];
@@ -74,6 +87,9 @@ export function resolveDayClasses(
       if (originalSubject?.archived) continue;
       if (originalSubject && date < originalSubject.startDate) continue;
     }
+
+    const rawStatus = entry?.status ?? 'unmarked';
+    const isAutoPresent = autoPresentEnabled && rawStatus === 'unmarked';
 
     results.push({
       key: scheduledEntryKey(semesterId, date, slot.id),
@@ -88,7 +104,10 @@ export function resolveDayClasses(
       endTime: entry?.endTime ?? slot.endTime,
       room: entry?.room ?? slot.room ?? effectiveSubject.defaultRoom,
       units: entry?.units ?? slot.units,
-      status: entry?.status ?? 'unmarked',
+      status: isAutoPresent ? 'present' : rawStatus,
+      leaveKind: entry?.leaveKind,
+      isAutoPresent,
+      followedWeekday: overrideWeekday,
       note: entry?.note,
     });
   }
@@ -113,6 +132,7 @@ export function resolveDayClasses(
       room: entry.room ?? subj.defaultRoom,
       units: entry.units,
       status: entry.status,
+      leaveKind: entry.leaveKind,
       note: entry.note,
     });
   }
@@ -133,6 +153,7 @@ export function resolveDayClasses(
       room: entry.room ?? subj.defaultRoom,
       units: entry.units,
       status: entry.status,
+      leaveKind: entry.leaveKind,
       note: entry.note,
     });
   }
@@ -146,6 +167,51 @@ export function resolveDayClasses(
   });
 
   return results;
+}
+
+/**
+ * Returns all attendance entries including implicit Auto-Present entries for past/today
+ * unmarked scheduled slots when trackingMode === 'auto_present'.
+ * Keeps Today, Subjects, Calendar, Insights, and Forecast 100% consistent.
+ */
+export function getEffectiveEntries(
+  state: AppState,
+  semester: Semester,
+  refToday: string,
+): AttendanceEntry[] {
+  const base = Object.values(state.entries);
+  if (state.settings.trackingMode !== 'auto_present') return base;
+
+  const end = semester.endDate < refToday ? semester.endDate : refToday;
+  if (semester.startDate > end) return base;
+  const days = Math.min(240, diffDays(semester.startDate, end));
+  const virtuals: AttendanceEntry[] = [];
+
+  for (let i = 0; i <= days; i++) {
+    const date = addDays(semester.startDate, i);
+    if (semester.holidays[date]) continue;
+    const classes = resolveDayClasses(state, semester.id, date, refToday);
+    for (const c of classes) {
+      if (c.isAutoPresent) {
+        virtuals.push({
+          id: `auto:${c.key}`,
+          semesterId: semester.id,
+          date,
+          kind: 'scheduled',
+          slotId: c.slotId,
+          subjectId: c.subjectId,
+          startTime: c.startTime,
+          endTime: c.endTime,
+          room: c.room,
+          units: c.units,
+          status: 'present',
+          updatedAt: '',
+        });
+      }
+    }
+  }
+
+  return virtuals.length > 0 ? [...base, ...virtuals] : base;
 }
 
 export interface UnmarkedBacklog {
@@ -162,6 +228,9 @@ export function findUnmarkedBacklog(
   semester: Semester,
   todayIso: string,
 ): UnmarkedBacklog {
+  if (state.settings.trackingMode === 'auto_present') {
+    return { totalSlots: 0, dates: [] };
+  }
   const yesterday = addDays(todayIso, -1);
   if (yesterday < semester.startDate) return { totalSlots: 0, dates: [] };
   const capStart = addDays(todayIso, -90);
@@ -238,10 +307,11 @@ export function summarizeDay(
   semester: Semester,
   date: string,
   subjectIdFilter?: string,
+  refToday?: string,
 ): DaySummary {
   const holidayLabel = semester.holidays[date];
   const isHoliday = Boolean(holidayLabel);
-  const classes = resolveDayClasses(state, semester.id, date).filter(
+  const classes = resolveDayClasses(state, semester.id, date, refToday).filter(
     (c) => !subjectIdFilter || c.subjectId === subjectIdFilter,
   );
 
@@ -311,7 +381,7 @@ export function computeInsights(
   todayIso: string,
   dutyPolicy: DutyLeavePolicy,
 ): InsightsSummary {
-  const entries = Object.values(state.entries).filter(
+  const entries = getEffectiveEntries(state, semester, todayIso).filter(
     (e) => e.semesterId === semester.id && e.status !== 'unmarked' && state.subjects[e.subjectId],
   );
   const countDuty = dutyPolicy === 'count_as_present';

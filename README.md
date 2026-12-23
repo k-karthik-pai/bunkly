@@ -14,17 +14,21 @@ Every feature works without ads, subscriptions, sign-in, or an internet connecti
 
 <p>
   <img src="docs/screenshots/desktop-subjects-dark.png" width="49%" alt="Dark Pine theme subjects overview">
-  <img src="docs/screenshots/desktop-calendar.png" width="49%" alt="Monthly attendance calendar and insights">
+  <img src="docs/screenshots/desktop-leave-planner.png" width="49%" alt="Trip and leave attendance impact planner">
+</p>
+
+<p>
+  <img src="docs/screenshots/desktop-calendar.png" width="98%" alt="Monthly attendance calendar, exams, and insights">
 </p>
 
 ## Highlights
 
-- **Timetable-driven `Today` view:** Only shows the lectures scheduled for the selected date, with a week strip, jump-to-date picker, unmarked-day catch-up banner, holiday toggle, bulk **All present / All cancelled**, and one-tap **Present / Absent / Cancelled / Duty** buttons.
-- **Built for real college chaos:** Add **extra makeup classes**, log **cancelled classes** without losing history, **substitute** a professor's slot, or **swap** two classes on the same day.
-- **Exact safe-bunk math:** Uses integer cross-multiplication in basis points (`10,000 bp = 100%`) so boundary checks like `75.00%` never drift due to floating-point rounding. Supports **multi-hour lab weights**, custom **per-subject target %**, **duty/medical leave policy**, and **mid-semester baseline counts**.
-- **What-if simulator & subject calendar:** Tap any subject to preview *"Attend next +X / Skip next +Y"* and browse its own monthly attendance calendar.
-- **Customizable themes & local backups:** System / Light / Dark modes, five tinted palettes (Graphite, Pine, Cobalt, Clay, Plum), multiple semesters, **JSON backup export/import** with validation preview, and **CSV export** with formula-injection protection.
-- **Undo & keyboard shortcuts:** Up to 30 undo steps (`Undo` toast or `Ctrl+Z` / `Cmd+Z`), plus `←` / `→` to step days and `T` for today on desktop.
+- **Timetable-driven `Today` view:** Only shows classes scheduled for the selected date, with a week strip, **Live now / Up next** tags, unmarked `P→ / A→` previews, a **Catch-up queue** for missed days, bulk **All present / All cancelled**, and one-tap **Present / Absent / Cancelled / Duty** (plus **Medical leave** tags).
+- **Real college schedule chaos:** Extra makeup classes, cancelled lectures, **substitutions & slot swaps**, **make-up day overrides** (*"Saturday follows Monday"*), and optional **Auto-present (predictive) mode**.
+- **Trip & leave planner:** Pick any day or multi-day break to preview exact **before → after** attendance impact across every affected subject, then apply **Holiday**, **Duty leave**, or **Absent** in one tap.
+- **Exact safe-bunk math & semester forecast:** Integer cross-multiplication in basis points (`10,000 bp = 100%`) prevents floating-point rounding drift. Supports **multi-hour lab weights**, custom **per-subject target %**, **mid-semester baselines**, **What-if simulator**, **remaining-semester salvageability forecast**, and quick-add **starter packs**.
+- **Share timetables & export calendars:** Share compact `BUNKLY1:` timetable codes with classmates (no personal marks included), export **RFC 5545 `.ics`** schedules for Apple/Google/Outlook reminders, print **PDF-ready attendance reports**, or export validated **JSON** and formula-safe **CSV** backups.
+- **Exams, insights & customization:** Built-in **exams & deadlines** tracker, monthly subject & overall calendars, streaks, 6-week trends, System / Light / Dark modes, five tinted palettes (Graphite, Pine, Cobalt, Clay, Plum), multiple semesters, **Holidays & breaks** manager, 30-step undo (`Ctrl+Z` / `Cmd+Z`), and keyboard shortcuts (`←` / `→`, `T`).
 
 ## Install or build
 

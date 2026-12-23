@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { appReducer } from './actions';
 import { csvCell, exportAttendanceCsv, exportBackupJson, parseBackupJson } from './backup';
 import { addDays, formatTime, getMonthGrid, getWeekDates, isValidIsoDate } from './dates';
+import { computeSubjectForecast, getLiveSlotBadge, simulateLeaveRange } from './forecast';
+import { exportTimetableIcs } from './ics';
 import {
   computeOverallStats,
   computeStatsFromCounts,
@@ -16,10 +18,12 @@ import {
   computeInsights,
   detectTimetableConflicts,
   findUnmarkedBacklog,
+  getEffectiveEntries,
   resolveDayClasses,
   summarizeDay,
 } from './schedule';
 import { createEmptyState } from './storage';
+import { decodeTimetableShareCode, encodeTimetableShareCode } from './timetableShare';
 import type { AttendanceEntry, TimetableSlot } from './types';
 
 describe('attendance math (exact basis points)', () => {
@@ -285,5 +289,143 @@ describe('sample semester, insights, backup & CSV security', () => {
     sample.subjects.sub_dsa!.name = '=cmd|calc!A0';
     const csv = exportAttendanceCsv(sample, sample.activeSemesterId);
     expect(csv).toContain("'=cmd|calc!A0");
+  });
+});
+
+describe('v0.2 power features: forecast, leave planner, make-up day, auto-present, share code, ICS, tasks, medical leave', () => {
+  it('computes semester forecast & salvageability accurately', () => {
+    const sample = createSampleState('2026-12-23');
+    const sem = sample.semesters[0]!;
+    const math = sample.subjects.sub_math!;
+    const stats = computeSubjectStats(math, Object.values(sample.entries), sem.defaultTargetPercent, 'count_as_present');
+    const forecast = computeSubjectForecast(sample, sem, math, stats, '2026-12-23');
+    expect(forecast.hasRemaining).toBe(true);
+    expect(forecast.remainingUnits).toBeGreaterThan(0);
+    if (forecast.salvageable && forecast.minAttendNeeded !== null) {
+      const finalHeld = stats.held + forecast.remainingUnits;
+      expect((stats.attended + forecast.minAttendNeeded) / finalHeld).toBeGreaterThanOrEqual(0.75 - 1e-9);
+    }
+  });
+
+  it('simulates and applies a leave range cleanly and detects live badge', () => {
+    const sample = createSampleState('2026-12-23');
+    const sem = sample.semesters[0]!;
+    const plan = simulateLeaveRange(sample, sem, '2026-12-24', '2026-12-26');
+    expect(plan.totalUnits).toBeGreaterThan(0);
+    expect(plan.overallAfter.held).toBe(plan.overallBefore.held + plan.totalUnits);
+    expect(plan.overallAfter.attended).toBe(plan.overallBefore.attended);
+
+    const updated = appReducer(sample, {
+      type: 'APPLY_LEAVE_RANGE',
+      semesterId: sem.id,
+      status: 'duty',
+      note: 'College fest',
+      items: plan.items,
+    });
+    expect(Object.keys(updated.entries).length).toBeGreaterThan(Object.keys(sample.entries).length);
+
+    expect(getLiveSlotBadge('2026-12-23', '09:00', '10:00', new Date('2026-12-23T09:30:00'), '2026-12-23')).toBe('now');
+    expect(getLiveSlotBadge('2026-12-23', '11:00', '12:00', new Date('2026-12-23T09:30:00'), '2026-12-23')).toBe('next');
+    expect(getLiveSlotBadge('2026-12-24', '09:00', '10:00', new Date('2026-12-23T09:30:00'), '2026-12-23')).toBeNull();
+  });
+
+  it('supports make-up weekday overrides (Saturday follows Monday)', () => {
+    const sample = createSampleState('2026-12-23');
+    const semId = sample.activeSemesterId;
+    // Saturday 2026-12-26 normally has 2 slots; Monday has 4 slots
+    expect(resolveDayClasses(sample, semId, '2026-12-26').length).toBe(2);
+    const next = appReducer(sample, {
+      type: 'SET_DAY_OVERRIDE',
+      semesterId: semId,
+      date: '2026-12-26',
+      weekday: 1,
+    });
+    const satAsMon = resolveDayClasses(next, semId, '2026-12-26');
+    expect(satAsMon.length).toBe(4);
+    expect(satAsMon[0]!.followedWeekday).toBe(1);
+  });
+
+  it('supports predictive auto-present tracking mode consistently', () => {
+    const sample = createSampleState('2026-12-23');
+    const sem = sample.semesters[0]!;
+    const auto = appReducer(sample, {
+      type: 'UPDATE_SETTINGS',
+      patch: { trackingMode: 'auto_present' },
+    });
+    const todayClasses = resolveDayClasses(auto, sem.id, '2026-12-23', '2026-12-23');
+    expect(todayClasses.every((c) => c.status === 'present' && c.isAutoPresent)).toBe(true);
+    const eff = getEffectiveEntries(auto, sem, '2026-12-23');
+    expect(eff.length).toBe(Object.keys(auto.entries).length + todayClasses.length);
+    expect(findUnmarkedBacklog(auto, sem, '2026-12-23').totalSlots).toBe(0);
+  });
+
+  it('encodes & decodes BUNKLY1 timetable share codes without leaking personal attendance marks', () => {
+    const sample = createSampleState('2026-12-23');
+    const sem = sample.semesters[0]!;
+    const code = encodeTimetableShareCode(sample, sem);
+    expect(code.startsWith('BUNKLY1:')).toBe(true);
+    const decoded = decodeTimetableShareCode(code);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) {
+      expect(decoded.payload.subjects.length).toBe(6);
+      expect(decoded.payload.slots.length).toBeGreaterThan(15);
+      const imported = appReducer(createEmptyState(), {
+        type: 'IMPORT_TIMETABLE_SHARE',
+        semesterId: 'sem_default',
+        payload: decoded.payload,
+        mode: 'new_semester',
+      });
+      expect(Object.keys(imported.entries).length).toBe(0); // zero personal history leaked!
+      expect(Object.keys(imported.subjects).length).toBe(6);
+    }
+    expect(decodeTimetableShareCode('INVALID').ok).toBe(false);
+  });
+
+  it('exports valid RFC 5545 .ics calendar file with holiday EXDATEs', () => {
+    const sample = createSampleState('2026-12-23');
+    const sem = sample.semesters[0]!;
+    const ics = exportTimetableIcs(sample, sem, new Date('2026-12-23T12:00:00Z'));
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('PRODID:-//Kovlen//Bunkly//EN');
+    expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain('RRULE:FREQ=WEEKLY;BYDAY=');
+    expect(ics).toContain('EXDATE:');
+    expect(ics).toContain('END:VCALENDAR');
+  });
+
+  it('tracks medical leave separately from duty leave and cleans dangling substitution refs on subject delete', () => {
+    const sample = createSampleState('2026-12-23');
+    const semId = sample.activeSemesterId;
+    const withMed = appReducer(sample, {
+      type: 'ADD_EXTRA_CLASS',
+      semesterId: semId,
+      date: '2026-12-23',
+      subjectId: 'sub_dsa',
+      startTime: '17:00',
+      endTime: '18:00',
+      units: 1,
+      status: 'duty',
+      leaveKind: 'medical',
+      note: 'Doctor note',
+    });
+    const dsaStats = computeSubjectStats(withMed.subjects.sub_dsa!, Object.values(withMed.entries), 75, 'count_as_present');
+    expect(dsaStats.medicalUnits).toBe(1);
+
+    const afterDelete = appReducer(withMed, { type: 'DELETE_SUBJECT', subjectId: 'sub_dbms' });
+    const dangling = Object.values(afterDelete.entries).filter((e) => e.substitutedFromSubjectId === 'sub_dbms');
+    expect(dangling.length).toBe(0);
+  });
+
+  it('persists planner exams/assignments cleanly through JSON backup', () => {
+    let sample = createSampleState('2026-12-23');
+    sample = appReducer(sample, {
+      type: 'UPSERT_TASK',
+      task: { semesterId: sample.activeSemesterId, subjectId: 'sub_os', kind: 'exam', title: 'OS Finals', dueDate: '2027-01-15' },
+    });
+    const roundtrip = parseBackupJson(exportBackupJson(sample));
+    expect(roundtrip.ok).toBe(true);
+    if (roundtrip.ok) {
+      expect(Object.values(roundtrip.state.tasks ?? {}).some((t) => t.title === 'OS Finals')).toBe(true);
+    }
   });
 });

@@ -1,8 +1,9 @@
-import { addDays, createId, todayIso } from './dates';
+import { addDays, createId, diffDays, todayIso } from './dates';
 import { clampTargetPercent } from './math';
 import { createSampleState } from './sampleData';
 import { scheduledEntryKey } from './schedule';
 import { createBlankCompletedState, createEmptyState } from './storage';
+import type { SharedTimetablePayload } from './timetableShare';
 import type {
   AppSettings,
   AppState,
@@ -10,6 +11,10 @@ import type {
   AttendanceStatus,
   DayOfWeek,
   EntryStatus,
+  LeaveKind,
+  PlannerItem,
+  PlannerItemKind,
+  ResolvedDayClass,
   Semester,
   Subject,
   SubjectCategory,
@@ -28,6 +33,48 @@ export type AppAction =
   | { type: 'SET_ACTIVE_SEMESTER'; semesterId: string }
   | { type: 'DELETE_SEMESTER'; semesterId: string }
   | { type: 'TOGGLE_HOLIDAY'; semesterId: string; date: string; label?: string }
+  | { type: 'SET_HOLIDAY_RANGE'; semesterId: string; startDate: string; endDate: string; label: string }
+  | { type: 'REMOVE_HOLIDAY'; semesterId: string; date: string }
+  | { type: 'SET_DAY_OVERRIDE'; semesterId: string; date: string; weekday: DayOfWeek | null }
+  | {
+      type: 'UPSERT_TASK';
+      task: {
+        id?: string;
+        semesterId: string;
+        subjectId?: string;
+        kind: PlannerItemKind;
+        title: string;
+        dueDate: string;
+        note?: string;
+      };
+    }
+  | { type: 'TOGGLE_TASK'; taskId: string }
+  | { type: 'DELETE_TASK'; taskId: string }
+  | {
+      type: 'IMPORT_TIMETABLE_SHARE';
+      semesterId: string;
+      payload: SharedTimetablePayload;
+      mode: 'merge' | 'new_semester';
+    }
+  | {
+      type: 'BATCH_ADD_SUBJECTS';
+      semesterId: string;
+      startDate: string;
+      subjects: Array<{
+        name: string;
+        code: string;
+        category: SubjectCategory;
+        color: SubjectColorId;
+        defaultUnits?: number;
+      }>;
+    }
+  | {
+      type: 'APPLY_LEAVE_RANGE';
+      semesterId: string;
+      status: 'absent' | 'duty' | 'cancelled';
+      note?: string;
+      items: ResolvedDayClass[];
+    }
   | {
       type: 'UPSERT_SUBJECT';
       subject: {
@@ -78,6 +125,7 @@ export type AppAction =
       room?: string;
       units: number;
       status: EntryStatus;
+      leaveKind?: LeaveKind;
       note?: string;
     }
   | {
@@ -92,6 +140,7 @@ export type AppAction =
       room?: string;
       units: number;
       status?: EntryStatus;
+      leaveKind?: LeaveKind;
       note?: string;
     }
   | {
@@ -112,12 +161,13 @@ export type AppAction =
       room?: string;
       units: number;
       status: EntryStatus;
+      leaveKind?: LeaveKind;
       note?: string;
     }
   | {
       type: 'UPDATE_EXTRA_CLASS';
       entryId: string;
-      patch: Partial<Pick<AttendanceEntry, 'subjectId' | 'startTime' | 'endTime' | 'room' | 'units' | 'status' | 'note'>>;
+      patch: Partial<Pick<AttendanceEntry, 'subjectId' | 'startTime' | 'endTime' | 'room' | 'units' | 'status' | 'leaveKind' | 'note'>>;
     }
   | { type: 'DELETE_EXTRA_CLASS'; entryId: string }
   | {
@@ -154,7 +204,13 @@ export const UNDOABLE_ACTIONS = new Set<AppAction['type']>([
   'DELETE_SLOT',
   'RESET_SUBJECT_ATTENDANCE',
   'TOGGLE_HOLIDAY',
+  'SET_HOLIDAY_RANGE',
+  'REMOVE_HOLIDAY',
+  'SET_DAY_OVERRIDE',
+  'DELETE_TASK',
   'COPY_DAY_SLOTS',
+  'BATCH_ADD_SUBJECTS',
+  'APPLY_LEAVE_RANGE',
 ]);
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -299,6 +355,240 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         }),
       };
 
+    case 'SET_HOLIDAY_RANGE': {
+      const safeStart = action.startDate <= action.endDate ? action.startDate : action.endDate;
+      const safeEnd = action.startDate <= action.endDate ? action.endDate : action.startDate;
+      const days = Math.min(90, Math.max(0, diffDays(safeStart, safeEnd)));
+      const label = action.label.trim() || 'Holiday';
+      return {
+        ...state,
+        semesters: state.semesters.map((s) => {
+          if (s.id !== action.semesterId) return s;
+          const next = { ...s.holidays };
+          for (let i = 0; i <= days; i++) {
+            next[addDays(safeStart, i)] = label;
+          }
+          return { ...s, holidays: next };
+        }),
+      };
+    }
+
+    case 'REMOVE_HOLIDAY':
+      return {
+        ...state,
+        semesters: state.semesters.map((s) => {
+          if (s.id !== action.semesterId || !s.holidays[action.date]) return s;
+          const next = { ...s.holidays };
+          delete next[action.date];
+          return { ...s, holidays: next };
+        }),
+      };
+
+    case 'SET_DAY_OVERRIDE':
+      return {
+        ...state,
+        semesters: state.semesters.map((s) => {
+          if (s.id !== action.semesterId) return s;
+          const next = { ...(s.dayOverrides ?? {}) };
+          if (action.weekday === null) delete next[action.date];
+          else next[action.date] = action.weekday;
+          return { ...s, dayOverrides: next };
+        }),
+      };
+
+    case 'UPSERT_TASK': {
+      const id = action.task.id ?? createId('tsk');
+      const existing = state.tasks?.[id];
+      const item: PlannerItem = {
+        id,
+        semesterId: action.task.semesterId,
+        subjectId: action.task.subjectId || undefined,
+        kind: action.task.kind,
+        title: action.task.title.trim(),
+        dueDate: action.task.dueDate,
+        note: action.task.note?.trim() || undefined,
+        completed: existing?.completed ?? false,
+        createdAt: existing?.createdAt ?? nowIso,
+      };
+      return {
+        ...state,
+        tasks: { ...(state.tasks ?? {}), [id]: item },
+      };
+    }
+
+    case 'TOGGLE_TASK': {
+      const curr = state.tasks?.[action.taskId];
+      if (!curr) return state;
+      return {
+        ...state,
+        tasks: {
+          ...(state.tasks ?? {}),
+          [action.taskId]: { ...curr, completed: !curr.completed },
+        },
+      };
+    }
+
+    case 'DELETE_TASK': {
+      if (!state.tasks?.[action.taskId]) return state;
+      const next = { ...state.tasks };
+      delete next[action.taskId];
+      return { ...state, tasks: next };
+    }
+
+    case 'IMPORT_TIMETABLE_SHARE': {
+      let targetSemId = action.semesterId;
+      let semesters = state.semesters;
+      if (action.mode === 'new_semester') {
+        targetSemId = createId('sem');
+        const today = todayIso();
+        semesters = [
+          ...state.semesters,
+          {
+            id: targetSemId,
+            name: action.payload.name,
+            startDate: addDays(today, -7),
+            endDate: addDays(today, 110),
+            defaultTargetPercent: clampTargetPercent(action.payload.target),
+            holidays: {},
+            dayOverrides: {},
+            archived: false,
+            createdAt: nowIso,
+          },
+        ];
+      }
+      const nextSubjects = { ...state.subjects };
+      const idByRef = new Map<string, string>();
+      const startDate =
+        semesters.find((s) => s.id === targetSemId)?.startDate ?? todayIso();
+
+      for (const s of action.payload.subjects) {
+        // When merging, reuse an existing subject with the same code or case-insensitive name
+        const existing =
+          action.mode === 'merge'
+            ? Object.values(nextSubjects).find(
+                (ex) =>
+                  ex.semesterId === targetSemId &&
+                  !ex.archived &&
+                  ((s.code && ex.code === s.code) ||
+                    ex.name.toLowerCase() === s.name.toLowerCase()),
+              )
+            : undefined;
+        if (existing) {
+          idByRef.set(s.ref, existing.id);
+        } else {
+          const newId = createId('sub');
+          idByRef.set(s.ref, newId);
+          nextSubjects[newId] = {
+            id: newId,
+            semesterId: targetSemId,
+            name: s.name,
+            code: s.code,
+            category: s.category,
+            color: s.color,
+            defaultRoom: s.room,
+            initialAttended: 0,
+            initialHeld: 0,
+            startDate,
+            defaultUnits: s.units,
+            archived: false,
+            createdAt: nowIso,
+          };
+        }
+      }
+
+      const nextSlots = { ...state.slots };
+      for (const sl of action.payload.slots) {
+        const subjectId = idByRef.get(sl.ref);
+        if (!subjectId) continue;
+        const slotId = createId('sl');
+        nextSlots[slotId] = {
+          id: slotId,
+          semesterId: targetSemId,
+          subjectId,
+          dayOfWeek: sl.dayOfWeek,
+          startTime: sl.startTime,
+          endTime: sl.endTime,
+          room: sl.room,
+          units: sl.units,
+        };
+      }
+
+      return {
+        ...state,
+        onboardingComplete: true,
+        isSampleData: false,
+        activeSemesterId: targetSemId,
+        semesters,
+        subjects: nextSubjects,
+        slots: nextSlots,
+      };
+    }
+
+    case 'BATCH_ADD_SUBJECTS': {
+      const nextSubjects = { ...state.subjects };
+      for (const item of action.subjects) {
+        const trimmed = item.name.trim();
+        if (!trimmed) continue;
+        const id = createId('sub');
+        nextSubjects[id] = {
+          id,
+          semesterId: action.semesterId,
+          name: trimmed,
+          code: item.code.trim().toUpperCase(),
+          category: item.category,
+          color: item.color,
+          initialAttended: 0,
+          initialHeld: 0,
+          startDate: action.startDate,
+          defaultUnits: Math.max(1, Math.min(8, Math.round(item.defaultUnits ?? 1))),
+          archived: false,
+          createdAt: nowIso,
+        };
+      }
+      return {
+        ...state,
+        onboardingComplete: true,
+        isSampleData: false,
+        subjects: nextSubjects,
+      };
+    }
+
+    case 'APPLY_LEAVE_RANGE': {
+      if (action.items.length === 0) return state;
+      const nextEntries = { ...state.entries };
+      for (const item of action.items) {
+        if (item.kind === 'scheduled' && item.slotId) {
+          const key = scheduledEntryKey(action.semesterId, item.date, item.slotId);
+          const existing = nextEntries[key];
+          nextEntries[key] = {
+            id: key,
+            semesterId: action.semesterId,
+            date: item.date,
+            kind: 'scheduled',
+            slotId: item.slotId,
+            subjectId: item.subjectId,
+            substitutedFromSubjectId:
+              item.subjectId !== item.originalSubjectId ? item.originalSubjectId : undefined,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            room: item.room,
+            units: item.units,
+            status: action.status,
+            note: action.note?.trim() || existing?.note,
+            updatedAt: nowIso,
+          };
+        } else if (item.kind === 'extra' && item.entryId && nextEntries[item.entryId]) {
+          nextEntries[item.entryId] = {
+            ...nextEntries[item.entryId]!,
+            status: action.status,
+            note: action.note?.trim() || nextEntries[item.entryId]!.note,
+            updatedAt: nowIso,
+          };
+        }
+      }
+      return { ...state, entries: nextEntries };
+    }
+
     case 'UPSERT_SUBJECT': {
       const id = action.subject.id ?? createId('sub');
       const existing = state.subjects[id];
@@ -351,9 +641,14 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const slots = Object.fromEntries(
         Object.entries(state.slots).filter(([, s]) => s.subjectId !== action.subjectId),
       );
-      const entries = Object.fromEntries(
-        Object.entries(state.entries).filter(([, e]) => e.subjectId !== action.subjectId),
-      );
+      const entries: Record<string, AttendanceEntry> = {};
+      for (const [k, e] of Object.entries(state.entries)) {
+        if (e.subjectId === action.subjectId) continue;
+        entries[k] =
+          e.substitutedFromSubjectId === action.subjectId
+            ? { ...e, substitutedFromSubjectId: undefined }
+            : e;
+      }
       return { ...state, subjects, slots, entries };
     }
 
@@ -447,6 +742,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         room: action.room,
         units: Math.max(1, Math.round(action.units || 1)),
         status: action.status,
+        leaveKind: action.status === 'duty' ? (action.leaveKind ?? existing?.leaveKind ?? 'duty') : undefined,
         note: action.note !== undefined ? action.note.trim() || undefined : existing?.note,
         updatedAt: nowIso,
       };
@@ -457,6 +753,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const key = scheduledEntryKey(action.semesterId, action.date, action.slotId);
       const existing = state.entries[key];
       const isSub = action.newSubjectId !== action.originalSubjectId;
+      const nextStatus = action.status ?? existing?.status ?? 'unmarked';
       const entry: AttendanceEntry = {
         id: key,
         semesterId: action.semesterId,
@@ -469,7 +766,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         endTime: action.endTime,
         room: action.room,
         units: Math.max(1, Math.round(action.units || 1)),
-        status: action.status ?? existing?.status ?? 'unmarked',
+        status: nextStatus,
+        leaveKind: nextStatus === 'duty' ? (action.leaveKind ?? existing?.leaveKind ?? 'duty') : undefined,
         note: action.note !== undefined ? action.note.trim() || undefined : existing?.note,
         updatedAt: nowIso,
       };
@@ -545,6 +843,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         room: action.room?.trim() || undefined,
         units: Math.max(1, Math.min(8, Math.round(action.units || 1))),
         status: action.status,
+        leaveKind: action.status === 'duty' ? (action.leaveKind ?? 'duty') : undefined,
         note: action.note?.trim() || undefined,
         updatedAt: nowIso,
       };
@@ -601,6 +900,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
               room: item.room,
               units: item.units,
               status: action.status,
+              leaveKind: action.status === 'duty' ? existing?.leaveKind ?? 'duty' : undefined,
               note: existing?.note,
               updatedAt: nowIso,
             };

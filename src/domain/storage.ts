@@ -8,6 +8,7 @@ export function createDefaultSettings(): AppSettings {
     theme: 'system',
     accent: 'slate',
     dutyPolicy: 'count_as_present',
+    trackingMode: 'manual',
     showSunday: false,
     timeFormat: '12h',
     haptics: true,
@@ -24,6 +25,7 @@ export function createDefaultSemester(name = 'My Semester', now: Date = new Date
     endDate: addDays(today, 90),
     defaultTargetPercent: 75,
     holidays: {},
+    dayOverrides: {},
     archived: false,
     createdAt: now.toISOString(),
   };
@@ -40,6 +42,7 @@ export function createEmptyState(now: Date = new Date()): AppState {
     subjects: {},
     slots: {},
     entries: {},
+    tasks: {},
     settings: createDefaultSettings(),
   };
 }

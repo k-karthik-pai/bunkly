@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeftRight, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatReadableDate } from '../domain/dates';
-import type { EntryStatus, ResolvedDayClass } from '../domain/types';
+import type { EntryStatus, LeaveKind, ResolvedDayClass } from '../domain/types';
 import { Button, Field, inputCls, selectCls, Sheet } from './ui';
 
 export function ExtraClassSheet({
@@ -61,6 +61,7 @@ function ExtraClassBody({
   const [room, setRoom] = useState(editingExtra?.room ?? initialSub?.defaultRoom ?? '');
   const [units, setUnits] = useState(editingExtra?.units ?? initialSub?.defaultUnits ?? 1);
   const [status, setStatus] = useState<EntryStatus>(editingExtra?.status ?? 'present');
+  const [leaveKind, setLeaveKind] = useState<LeaveKind>(editingExtra?.leaveKind ?? 'duty');
   const [note, setNote] = useState(editingExtra?.note ?? '');
 
   if (subjects.length === 0) {
@@ -80,7 +81,16 @@ function ExtraClassBody({
         {
           type: 'UPDATE_EXTRA_CLASS',
           entryId: editingExtra.entryId,
-          patch: { subjectId, startTime, endTime, room, units, status, note },
+          patch: {
+            subjectId,
+            startTime,
+            endTime,
+            room,
+            units,
+            status,
+            leaveKind: status === 'duty' ? leaveKind : undefined,
+            note,
+          },
         },
         `Updated extra ${subjName}`,
       );
@@ -96,6 +106,7 @@ function ExtraClassBody({
           room,
           units,
           status,
+          leaveKind: status === 'duty' ? leaveKind : undefined,
           note,
         },
         `Added extra ${subjName}`,
@@ -152,7 +163,7 @@ function ExtraClassBody({
           <select className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as EntryStatus)}>
             <option value="present">Present</option>
             <option value="absent">Absent</option>
-            <option value="duty">Duty leave</option>
+            <option value="duty">Duty / Medical leave</option>
             <option value="cancelled">Cancelled</option>
             <option value="unmarked">Unmarked</option>
           </select>
@@ -161,6 +172,15 @@ function ExtraClassBody({
           <input className={inputCls} value={room} onChange={(e) => setRoom(e.target.value)} placeholder="LH-204" />
         </Field>
       </div>
+
+      {status === 'duty' && (
+        <Field label="Leave category">
+          <select className={selectCls} value={leaveKind} onChange={(e) => setLeaveKind(e.target.value as LeaveKind)}>
+            <option value="duty">Duty leave (DL — events, NCC, NSS, competitions)</option>
+            <option value="medical">Medical leave (ML — doctor certificate)</option>
+          </select>
+        </Field>
+      )}
 
       <Field label="Note (optional)">
         <input
@@ -252,6 +272,7 @@ function SlotActionBody({
 
   const [newSubjectId, setNewSubjectId] = useState(item.subjectId);
   const [note, setNote] = useState(item.note ?? '');
+  const [leaveKind, setLeaveKind] = useState<LeaveKind>(item.leaveKind ?? 'duty');
   const [swapWithSlotId, setSwapWithSlotId] = useState('');
 
   const originalSubject = state.subjects[item.originalSubjectId];
@@ -273,6 +294,7 @@ function SlotActionBody({
         room: item.room,
         units: item.units,
         status: item.status,
+        leaveKind: item.status === 'duty' ? leaveKind : undefined,
         note,
       },
       newSubjectId !== item.originalSubjectId
@@ -346,6 +368,15 @@ function SlotActionBody({
           maxLength={120}
         />
       </Field>
+
+      {item.status === 'duty' && (
+        <Field label="Leave category">
+          <select className={selectCls} value={leaveKind} onChange={(e) => setLeaveKind(e.target.value as LeaveKind)}>
+            <option value="duty">Duty leave (DL — events, NCC, NSS, competitions)</option>
+            <option value="medical">Medical leave (ML — doctor certificate)</option>
+          </select>
+        </Field>
+      )}
 
       {otherScheduled.length > 0 && (
         <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-2.5">

@@ -14,6 +14,7 @@ import {
 import { useStore } from './context/StoreContext';
 import { addDays, todayIso } from './domain/dates';
 import { computeOverallStats, formatPercent, formatStatusSummary } from './domain/math';
+import { getEffectiveEntries } from './domain/schedule';
 import type { NavTab } from './domain/types';
 import { CalendarView } from './components/CalendarView';
 import { LogoMark } from './components/Logo';
@@ -56,12 +57,12 @@ export function App() {
     () =>
       computeOverallStats(
         activeSubjects,
-        Object.values(state.entries),
+        getEffectiveEntries(state, activeSemester, todayIso()),
         activeSemester.id,
         activeSemester.defaultTargetPercent,
         state.settings.dutyPolicy,
       ),
-    [activeSubjects, state.entries, activeSemester.id, activeSemester.defaultTargetPercent, state.settings.dutyPolicy],
+    [activeSubjects, state, activeSemester],
   );
 
   // Keyboard shortcuts for fast desktop logging
@@ -105,7 +106,7 @@ export function App() {
   return (
     <div className="min-h-dvh flex flex-col md:flex-row bg-[var(--bg)] text-[var(--text)]">
       {/* Desktop Sidebar Rail */}
-      <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] md:sticky md:top-0 md:h-dvh px-3.5 py-5 safe-pt">
+      <aside className="hidden md:flex md:flex-col md:w-60 lg:w-64 shrink-0 border-r border-[var(--border)] bg-[var(--surface)] md:sticky md:top-0 md:h-dvh px-3.5 py-5 safe-pt no-print">
         <div className="flex items-center justify-between px-2 mb-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <LogoMark size={30} />
@@ -185,7 +186,7 @@ export function App() {
       </aside>
 
       {/* Mobile Compact Header */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--border)] safe-pt">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--border)] safe-pt no-print">
         <div className="flex items-center gap-2 min-w-0">
           <LogoMark size={26} />
           <span className="text-sm font-bold tracking-tight text-[var(--text)]">Bunkly</span>
@@ -246,7 +247,7 @@ export function App() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Primary navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--border)] safe-pb"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--border)] safe-pb no-print"
       >
         <div className="grid grid-cols-5 h-16">
           {NAV_ITEMS.map((item) => {
@@ -272,7 +273,7 @@ export function App() {
 
       {/* Undo / Status Toast */}
       {toast && (
-        <div className="fixed inset-x-0 bottom-20 md:bottom-6 z-50 flex justify-center px-4 pointer-events-none">
+        <div className="fixed inset-x-0 bottom-20 md:bottom-6 z-40 flex justify-center px-4 pointer-events-none no-print">
           <div
             role="status"
             aria-live="polite"

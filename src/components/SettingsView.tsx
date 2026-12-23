@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  CalendarPlus,
   Check,
   Download,
   FileSpreadsheet,
   Monitor,
   Moon,
+  Pencil,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -12,12 +14,15 @@ import {
   Sun,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { exportAttendanceCsv, exportBackupJson, parseBackupJson } from '../domain/backup';
 import { addDays, todayIso } from '../domain/dates';
+import { exportTimetableIcs } from '../domain/ics';
+import { STORAGE_KEY } from '../domain/storage';
 import { ACCENT_PALETTES } from '../domain/theme';
-import type { DutyLeavePolicy, ThemeMode } from '../domain/types';
+import type { DutyLeavePolicy, ThemeMode, TrackingMode } from '../domain/types';
 import { exportTextFile } from '../services/native';
 import { Button, Card, ConfirmDialog, Field, inputCls, Sheet } from './ui';
 
@@ -39,6 +44,38 @@ export function SettingsView() {
   const [confirmResetSem, setConfirmResetSem] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [confirmDeleteSem, setConfirmDeleteSem] = useState(false);
+
+  const [editSemOpen, setEditSemOpen] = useState(false);
+  const [editSemName, setEditSemName] = useState('');
+  const [editSemStart, setEditSemStart] = useState('');
+  const [editSemEnd, setEditSemEnd] = useState('');
+  const [editSemTarget, setEditSemTarget] = useState(75);
+
+  const [holStart, setHolStart] = useState(() => todayIso());
+  const [holEnd, setHolEnd] = useState(() => todayIso());
+  const [holLabel, setHolLabel] = useState('');
+
+  const storageKb = useMemo(() => {
+    try {
+      const len = (localStorage.getItem(STORAGE_KEY) ?? '').length;
+      return `${Math.max(1, Math.round(len / 1024))} KB`;
+    } catch {
+      return 'Local';
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  const holidayEntries = useMemo(
+    () => Object.entries(activeSemester.holidays).sort(([a], [b]) => a.localeCompare(b)),
+    [activeSemester.holidays],
+  );
+
+  const handleExportIcs = async () => {
+    const ics = exportTimetableIcs(state, activeSemester);
+    const safeName = activeSemester.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    await exportTextFile(`bunkly-${safeName || 'timetable'}.ics`, ics, 'text/calendar;charset=utf-8');
+    notify('Exported .ics calendar file', 'success');
+  };
 
   const handleExportJson = async () => {
     const json = exportBackupJson(state);
@@ -147,12 +184,28 @@ export function SettingsView() {
 
       {/* Semester & Attendance Rules */}
       <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-[var(--text)]">Semesters & rules</h2>
-          <Button variant="secondary" size="sm" onClick={() => setNewSemOpen(true)}>
-            <Plus className="h-3.5 w-3.5" />
-            New semester
-          </Button>
+          <div className="flex gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditSemName(activeSemester.name);
+                setEditSemStart(activeSemester.startDate);
+                setEditSemEnd(activeSemester.endDate);
+                setEditSemTarget(activeSemester.defaultTargetPercent);
+                setEditSemOpen(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit active
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setNewSemOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              New semester
+            </Button>
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -183,8 +236,8 @@ export function SettingsView() {
           })}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border)]">
-          <Field label="Default target % (active semester)">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--border)]">
+          <Field label="Default target %">
             <input
               type="number"
               min={0}
@@ -201,7 +254,7 @@ export function SettingsView() {
               }
             />
           </Field>
-          <Field label="Duty / medical leave policy">
+          <Field label="Duty / medical leave">
             <select
               className={inputCls}
               value={state.settings.dutyPolicy}
@@ -214,6 +267,23 @@ export function SettingsView() {
             >
               <option value="count_as_present">Count as attended</option>
               <option value="exclude">Exclude from held total</option>
+            </select>
+          </Field>
+          <Field label="Tracking mode" hint="Auto-present counts unmarked classes as P">
+            <select
+              className={inputCls}
+              value={state.settings.trackingMode ?? 'manual'}
+              onChange={(e) =>
+                dispatch(
+                  { type: 'UPDATE_SETTINGS', patch: { trackingMode: e.target.value as TrackingMode } },
+                  e.target.value === 'auto_present'
+                    ? 'Auto-present enabled (only log skips)'
+                    : 'Manual marking enabled',
+                )
+              }
+            >
+              <option value="manual">Manual</option>
+              <option value="auto_present">Auto-present</option>
             </select>
           </Field>
         </div>
@@ -263,13 +333,98 @@ export function SettingsView() {
         )}
       </Card>
 
-      {/* Data Backup & Reset */}
+      {/* Holidays & Breaks */}
       <Card className="p-5 space-y-4">
         <div className="space-y-0.5">
-          <h2 className="text-sm font-semibold text-[var(--text)]">Backup & data portability</h2>
+          <h2 className="text-sm font-semibold text-[var(--text)]">Holidays & breaks</h2>
           <p className="text-xs text-[var(--text-secondary)]">
-            All data lives locally on this device. Export a JSON snapshot anytime to move between phones.
+            Holiday dates are excluded from backlog reminders, semester forecasts, and .ics calendar exports.
           </p>
+        </div>
+        <form
+          className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            dispatch(
+              {
+                type: 'SET_HOLIDAY_RANGE',
+                semesterId: activeSemester.id,
+                startDate: holStart,
+                endDate: holEnd < holStart ? holStart : holEnd,
+                label: holLabel.trim() || 'Holiday',
+              },
+              'Added holiday',
+            );
+            setHolLabel('');
+          }}
+        >
+          <Field label="From">
+            <input
+              type="date"
+              className={`${inputCls} text-xs`}
+              value={holStart}
+              onChange={(e) => {
+                setHolStart(e.target.value);
+                if (e.target.value > holEnd) setHolEnd(e.target.value);
+              }}
+            />
+          </Field>
+          <Field label="To">
+            <input
+              type="date"
+              className={`${inputCls} text-xs`}
+              value={holEnd}
+              min={holStart}
+              onChange={(e) => setHolEnd(e.target.value)}
+            />
+          </Field>
+          <Field label="Label">
+            <input
+              className={`${inputCls} text-xs`}
+              value={holLabel}
+              onChange={(e) => setHolLabel(e.target.value)}
+              placeholder="Mid-sem break"
+              maxLength={40}
+            />
+          </Field>
+          <Button type="submit" variant="secondary" size="md" className="w-full">
+            <Plus className="h-3.5 w-3.5" />
+            Add
+          </Button>
+        </form>
+        {holidayEntries.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {holidayEntries.map(([d, label]) => (
+              <span
+                key={d}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg)] border border-[var(--border)] text-xs text-[var(--text)]"
+              >
+                <span className="tabular-nums font-medium">{d}</span>
+                <span className="text-[var(--text-secondary)]">· {label}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove holiday ${d}`}
+                  onClick={() => dispatch({ type: 'REMOVE_HOLIDAY', semesterId: activeSemester.id, date: d })}
+                  className="text-[var(--text-muted)] hover:text-[var(--below)] cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Data Backup & Reset */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-semibold text-[var(--text)]">Backup & data portability</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              All data lives locally on this device. Export a JSON snapshot anytime to move between phones.
+            </p>
+          </div>
+          <span className="text-[11px] font-mono-num text-[var(--text-muted)] shrink-0">{storageKb}</span>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -284,6 +439,10 @@ export function SettingsView() {
           <Button variant="secondary" size="sm" onClick={() => void handleExportCsv()}>
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Export CSV
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void handleExportIcs()}>
+            <CalendarPlus className="h-3.5 w-3.5" />
+            Export .ics calendar
           </Button>
           <input
             ref={fileRef}
@@ -385,6 +544,62 @@ export function SettingsView() {
             </Button>
             <Button type="submit" variant="primary">
               Create
+            </Button>
+          </div>
+        </form>
+      </Sheet>
+
+      {/* Edit Active Semester Sheet */}
+      <Sheet open={editSemOpen} onClose={() => setEditSemOpen(false)} title="Edit active semester" maxWidth="max-w-sm">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!editSemName.trim()) return;
+            dispatch(
+              {
+                type: 'UPDATE_SEMESTER',
+                semesterId: activeSemester.id,
+                patch: {
+                  name: editSemName.trim(),
+                  startDate: editSemStart,
+                  endDate: editSemEnd < editSemStart ? editSemStart : editSemEnd,
+                  defaultTargetPercent: editSemTarget,
+                },
+              },
+              'Semester updated',
+            );
+            setEditSemOpen(false);
+          }}
+        >
+          <Field label="Semester name">
+            <input className={inputCls} value={editSemName} onChange={(e) => setEditSemName(e.target.value)} required autoFocus />
+          </Field>
+          <Field label="Default attendance target %">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              className={`${inputCls} tabular-nums`}
+              value={editSemTarget}
+              onChange={(e) => setEditSemTarget(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Start date">
+              <input type="date" className={inputCls} value={editSemStart} onChange={(e) => setEditSemStart(e.target.value)} />
+            </Field>
+            <Field label="End date">
+              <input type="date" className={inputCls} value={editSemEnd} min={editSemStart} onChange={(e) => setEditSemEnd(e.target.value)} />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setEditSemOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Save
             </Button>
           </div>
         </form>

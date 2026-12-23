@@ -8,6 +8,9 @@ import type {
   DayOfWeek,
   DutyLeavePolicy,
   EntryStatus,
+  LeaveKind,
+  PlannerItem,
+  PlannerItemKind,
   Semester,
   Subject,
   SubjectCategory,
@@ -70,6 +73,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     theme,
     accent,
     dutyPolicy,
+    trackingMode: obj.trackingMode === 'auto_present' ? 'auto_present' : 'manual',
     showSunday: typeof obj.showSunday === 'boolean' ? obj.showSunday : false,
     timeFormat: obj.timeFormat === '24h' ? '24h' : '12h',
     haptics: typeof obj.haptics === 'boolean' ? obj.haptics : true,
@@ -114,6 +118,15 @@ export function validateAppState(raw: unknown): { ok: true; state: AppState; sum
       }
     }
 
+    const dayOverrides: Record<string, DayOfWeek> = {};
+    if (isRecord(item.dayOverrides)) {
+      for (const [d, wd] of Object.entries(item.dayOverrides)) {
+        if (isValidIsoDate(d) && typeof wd === 'number' && wd >= 0 && wd <= 6) {
+          dayOverrides[d] = Math.round(wd) as DayOfWeek;
+        }
+      }
+    }
+
     semesters.push({
       id,
       name: name.slice(0, 80),
@@ -124,6 +137,7 @@ export function validateAppState(raw: unknown): { ok: true; state: AppState; sum
           ? clampTargetPercent(item.defaultTargetPercent)
           : 75,
       holidays,
+      dayOverrides,
       archived: Boolean(item.archived),
       createdAt: asString(item.createdAt, new Date().toISOString()),
     });
@@ -237,8 +251,34 @@ export function validateAppState(raw: unknown): { ok: true; state: AppState; sum
         room: asString(item.room).trim().slice(0, 40) || undefined,
         units: asFiniteInt(item.units, 1, 8, 1),
         status,
+        leaveKind: status === 'duty' && (item.leaveKind === 'medical' || item.leaveKind === 'duty') ? (item.leaveKind as LeaveKind) : undefined,
         note: asString(item.note).trim().slice(0, 240) || undefined,
         updatedAt: asString(item.updatedAt, new Date().toISOString()),
+      };
+    }
+  }
+
+  const tasks: Record<string, PlannerItem> = {};
+  const validTaskKinds = new Set<PlannerItemKind>(['exam', 'assignment', 'quiz']);
+  if (isRecord(raw.tasks)) {
+    for (const [key, item] of Object.entries(raw.tasks)) {
+      if (!isRecord(item)) continue;
+      const id = asString(item.id, key).trim();
+      const semesterId = asString(item.semesterId).trim();
+      const title = asString(item.title).trim();
+      const dueDate = asString(item.dueDate);
+      if (!id || !semesterIds.has(semesterId) || !title || !isValidIsoDate(dueDate)) continue;
+      const subId = asString(item.subjectId).trim();
+      tasks[id] = {
+        id,
+        semesterId,
+        subjectId: subId && subjects[subId] ? subId : undefined,
+        kind: validTaskKinds.has(item.kind as PlannerItemKind) ? (item.kind as PlannerItemKind) : 'assignment',
+        title: title.slice(0, 100),
+        dueDate,
+        note: asString(item.note).trim().slice(0, 200) || undefined,
+        completed: Boolean(item.completed),
+        createdAt: asString(item.createdAt, new Date().toISOString()),
       };
     }
   }
@@ -256,6 +296,7 @@ export function validateAppState(raw: unknown): { ok: true; state: AppState; sum
     subjects,
     slots,
     entries,
+    tasks,
     settings: sanitizeSettings(raw.settings),
   };
 
@@ -348,7 +389,7 @@ export function exportAttendanceCsv(state: AppState, semesterId: string): string
         e.endTime ?? '',
         e.room ?? '',
         e.units,
-        e.status,
+        e.status === 'duty' && e.leaveKind === 'medical' ? 'medical' : e.status,
         e.note ?? '',
       ]
         .map(csvCell)
