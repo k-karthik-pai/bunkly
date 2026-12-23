@@ -47,7 +47,7 @@ npm run build
 npm run check:free
 ```
 
-Once built or served over HTTPS (for example via GitHub Pages at `https://kovlen.github.io/bunkline/`), choose **Share → Add to Home Screen** on iPhone/iPad or **Install app** in Chrome on Android/desktop.
+Once built or served over HTTPS (for example via GitHub Pages at [kovlen.github.io/bunkline](https://kovlen.github.io/bunkline/)), choose **Share → Add to Home Screen** on iPhone/iPad or **Install app** in Chrome on Android/desktop.
 
 ### Android (native Capacitor app)
 
@@ -79,6 +79,7 @@ Select the `App` scheme and an iPhone simulator to run, or choose a signing team
 ## Project guide
 
 - [Feature map and limitations](docs/FEATURES.md)
+- [Release guide (Web, Android, iOS)](docs/RELEASE.md)
 - [Privacy policy](PRIVACY.md)
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 - [Apache 2.0 license](LICENSE) and [third-party notices](NOTICE)
