@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Offline, ad-free college attendance tracker and safe-bunk planner. Built by Kovlen." />
+    <meta name="theme-color" content="#f7f7f4" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Bunkline" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Bunkline — Attendance Tracker</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('bunkline:state:v1');
+          var theme = 'system';
+          var accent = 'slate';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.settings) {
+              theme = parsed.settings.theme || 'system';
+              accent = parsed.settings.accent || 'slate';
+            }
+          }
+          var isDark =
+            theme === 'dark' ||
+            (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.dataset.theme = isDark ? 'dark' : 'light';
+          root.dataset.accent = accent;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#111317' : '#f7f7f4');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

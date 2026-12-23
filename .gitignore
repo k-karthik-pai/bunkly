@@ -1,0 +1,14 @@
+node_modules
+dist
+dev-dist
+qa-artifacts
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.vscode/*
+!.vscode/extensions.json
+.idea
+coverage
