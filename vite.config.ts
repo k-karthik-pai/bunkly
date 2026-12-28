@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'Bunkly — Attendance Tracker',
         short_name: 'Bunkly',
-        description: 'Offline, ad-free college attendance tracker and safe-bunk planner. Built by Kovlen.',
+        description: 'Track college attendance, plan time off and check subject targets offline, without ads or sign-in.',
         theme_color: '#14171c',
         background_color: '#f7f7f4',
         display: 'standalone',

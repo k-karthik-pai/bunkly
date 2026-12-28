@@ -1,6 +1,6 @@
 # Bunkly privacy
 
-Bunkly works without a Kovlen account. The app has no advertising SDK, no analytics or telemetry service, no subscription wall, and no developer-run backend server.
+Bunkly works without an account. The app has no advertising SDK, no analytics or telemetry service, no subscription wall, and no developer-run backend server.
 
 ## What stays on your device
 

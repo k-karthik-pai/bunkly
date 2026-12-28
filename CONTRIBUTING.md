@@ -1,10 +1,10 @@
 # Contributing to Bunkly
 
-Bunkly is built by Kovlen to stay free, ad-free, offline-first, and honest. Every contribution should keep those guarantees intact.
+Keep Bunkly free, usable offline and free of ads. Changes should preserve local data and work without an account.
 
 ## Local setup
 
-Requires Node.js 20+ (tested on Node 24) and Python 3.10+.
+Use Node.js 24 and Python 3.10 or later.
 
 ```sh
 npm ci
@@ -41,4 +41,4 @@ npx cap sync
 
 ## License
 
-Contributions are licensed under the [Apache License 2.0](LICENSE).
+Contributions are licensed under the [MIT License](LICENSE).

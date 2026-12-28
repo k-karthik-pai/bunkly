@@ -386,7 +386,7 @@ describe('v0.2 power features: forecast, leave planner, make-up day, auto-presen
     const sem = sample.semesters[0]!;
     const ics = exportTimetableIcs(sample, sem, new Date('2026-12-23T12:00:00Z'));
     expect(ics).toContain('BEGIN:VCALENDAR');
-    expect(ics).toContain('PRODID:-//Kovlen//Bunkly//EN');
+    expect(ics).toContain('PRODID:-//Bunkly//Timetable//EN');
     expect(ics).toContain('BEGIN:VEVENT');
     expect(ics).toContain('RRULE:FREQ=WEEKLY;BYDAY=');
     expect(ics).toContain('EXDATE:');

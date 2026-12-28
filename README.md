@@ -1,10 +1,10 @@
 # Bunkly
 
-**Kovlen’s free, ad-free college attendance tracker and safe-bunk planner for iOS, Android, and the web.** See which classes are scheduled today, log attendance in one tap, handle cancelled, extra, and swapped lectures, and know your exact attendance margin before skipping a class.
+**Bunkly is a free, offline attendance tracker for iOS, Android and the web.** Log a lecture with one tap, reschedule a class or see how a day off would affect each subject’s attendance percentage.
 
-Open-source · iOS 16+ · Android 8+ · Offline-first PWA · [Apache 2.0](LICENSE)
+Open-source · iOS 16+ · Android 8+ · Offline-first PWA · [MIT License](LICENSE) · Maintained by [K Karthik Pai](https://github.com/k-karthik-pai)
 
-Every feature works without ads, subscriptions, sign-in, or an internet connection. Read the [feature map and limitations](docs/FEATURES.md) and [privacy policy](PRIVACY.md).
+After the first load, Bunkly works offline without ads, subscriptions or sign-in. Your data stays on your device. [Back it up](PRIVACY.md) before switching devices or clearing browser data. See the [feature guide](docs/FEATURES.md) for details.
 
 <p>
   <img src="docs/screenshots/mobile-today.png" width="22%" alt="Mobile today schedule">
@@ -23,18 +23,17 @@ Every feature works without ads, subscriptions, sign-in, or an internet connecti
 
 ## Highlights
 
-- **Timetable-driven `Today` view:** Only shows classes scheduled for the selected date, with a week strip, **Live now / Up next** tags, unmarked `P→ / A→` previews, a **Catch-up queue** for missed days, bulk **All present / All cancelled**, and one-tap **Present / Absent / Cancelled / Duty** (plus **Medical leave** tags).
-- **Real college schedule chaos:** Extra makeup classes, cancelled lectures, **substitutions & slot swaps**, **make-up day overrides** (*"Saturday follows Monday"*), and optional **Auto-present (predictive) mode**.
-- **Trip & leave planner:** Pick any day or multi-day break to preview exact **before → after** attendance impact across every affected subject, then apply **Holiday**, **Duty leave**, or **Absent** in one tap.
-- **Exact safe-bunk math & semester forecast:** Integer cross-multiplication in basis points (`10,000 bp = 100%`) prevents floating-point rounding drift. Supports **multi-hour lab weights**, custom **per-subject target %**, **mid-semester baselines**, **What-if simulator**, **remaining-semester salvageability forecast**, and quick-add **starter packs**.
-- **Share timetables & export calendars:** Share compact `BUNKLY1:` timetable codes with classmates (no personal marks included), export **RFC 5545 `.ics`** schedules for Apple/Google/Outlook reminders, print **PDF-ready attendance reports**, or export validated **JSON** and formula-safe **CSV** backups.
-- **Exams, insights & customization:** Built-in **exams & deadlines** tracker, monthly subject & overall calendars, streaks, 6-week trends, System / Light / Dark modes, five tinted palettes (Graphite, Pine, Cobalt, Clay, Plum), multiple semesters, **Holidays & breaks** manager, 30-step undo (`Ctrl+Z` / `Cmd+Z`), and keyboard shortcuts (`←` / `→`, `T`).
+- **Today** shows your timetable, the current and next classes, and a queue for missed entries. Mark classes individually or in bulk.
+- **Schedule changes** cover cancelled lectures, substitutions, extra classes, swapped slots and days that follow a different timetable.
+- **Leave planner** previews the effect of a trip on each subject. Set targets, account for weighted labs and see whether you can reach your goal by semester end.
+- **Sharing and backups** include timetable codes without personal marks, calendar exports, printable reports, JSON backups and CSV exports.
+- **Semester tools** include exams, deadlines, holiday ranges, monthly calendars, attendance trends and undo for the last 30 actions.
 
 ## Install or build
 
 ### Web / PWA (iOS Safari, Android Chrome, desktop)
 
-Run locally:
+Use Node.js 24 and run these commands from the repository root.
 
 ```sh
 npm ci
@@ -51,7 +50,7 @@ npm run build
 npm run check:free
 ```
 
-Once built or served over HTTPS (for example via GitHub Pages at [kovlen.github.io/bunkly](https://kovlen.github.io/bunkly/)), choose **Share → Add to Home Screen** on iPhone/iPad or **Install app** in Chrome on Android/desktop.
+To install the PWA, serve the built `dist/` directory over HTTPS and open the site. Choose **Share → Add to Home Screen** on iPhone or iPad, or **Install app** in Chrome on Android or desktop. See the [release guide](docs/RELEASE.md) for hosting.
 
 ### Android (native Capacitor app)
 
@@ -78,7 +77,7 @@ npx cap sync ios
 open ios/App/App.xcodeproj
 ```
 
-Select the `App` scheme and an iPhone simulator to run, or choose a signing team for physical hardware. The **iOS build & simulator screenshot** GitHub Actions workflow also builds both a simulator bundle and an unsigned device release bundle on macOS.
+Select the `App` scheme and an iPhone simulator to run, or choose a signing team for physical hardware. With GitHub Actions enabled, the [iOS workflow](.github/workflows/ios.yml) builds both a simulator bundle and an unsigned device release bundle on macOS.
 
 ## Project guide
 
@@ -86,6 +85,6 @@ Select the `App` scheme and an iPhone simulator to run, or choose a signing team
 - [Release guide (Web, Android, iOS)](docs/RELEASE.md)
 - [Privacy policy](PRIVACY.md)
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
-- [Apache 2.0 license](LICENSE) and [third-party notices](NOTICE)
+- [MIT License](LICENSE) and [third-party notices](NOTICE)
 
-Built with React, TypeScript, Tailwind CSS, Vite, Capacitor (`com.kovlen.bunkly`), and local Fontsource variable fonts. Zero external runtime network requests.
+Bunkly uses React, TypeScript, Tailwind CSS, Vite and Capacitor. Fonts and icons are bundled with the app.

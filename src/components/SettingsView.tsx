@@ -481,9 +481,9 @@ export function SettingsView() {
           <ShieldCheck className="h-4.5 w-4.5" />
         </div>
         <div className="space-y-1 text-xs text-[var(--text-secondary)] leading-relaxed">
-          <p className="text-sm font-semibold text-[var(--text)]">Bunkly by Kovlen</p>
+          <p className="text-sm font-semibold text-[var(--text)]">About Bunkly</p>
           <p>
-            Free, ad-free, open source under Apache 2.0. Zero accounts, zero analytics, zero cloud servers. Available on iOS, Android, and as an installable web app.
+            Bunkly is free and open source under the MIT License. Your attendance data stays on this device. No ads, analytics or sign-in.
           </p>
         </div>
       </Card>

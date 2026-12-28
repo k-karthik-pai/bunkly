@@ -1,8 +1,8 @@
 # Releasing Bunkly
 
-Bunkly ships as three targets from one shared codebase (`com.kovlen.bunkly`):
+Bunkly uses the [MIT License](../LICENSE). The web and native apps share one codebase. Keep the existing native identifiers in [Capacitor](../capacitor.config.ts), Android and Xcode consistent when preparing updates.
 
-1. **Web / PWA** — deployed automatically to GitHub Pages via `.github/workflows/pages.yml` (`https://kovlen.github.io/bunkly/`).
+1. **Web / PWA** — Serve the built `dist/` directory over HTTPS. The optional [Pages workflow](../.github/workflows/pages.yml) builds for the `/bunkly/` path and requires GitHub Actions and Pages to be enabled.
 2. **Android** — built with Capacitor + Gradle (`android/`).
 3. **iOS** — built with Capacitor + Swift Package Manager + Xcode (`ios/`).
 
@@ -39,7 +39,9 @@ Update `version` in `package.json`, `versionName` / `versionCode` in `android/ap
 2. In Xcode, select your Apple Developer Team under **Signing & Capabilities**, add `ios/App/App/PrivacyInfo.xcprivacy` to the `App` target if not yet linked, and confirm **App Privacy** declares no data collected and no tracking.
 3. Choose **Product → Archive** and upload via App Store Connect.
 
-## GitHub Actions artifacts
+## Optional GitHub Actions artifacts
+
+When Actions is enabled, successful runs produce these files.
 
 - **Android build & checks**: uploads `app-debug.apk` and unsigned `app-release.aab`.
 - **iOS build & simulator screenshot**: uploads a launch screenshot, simulator app bundle, and unsigned device `.app` bundle.

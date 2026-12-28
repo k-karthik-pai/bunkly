@@ -1,6 +1,6 @@
 # Bunkly feature map & design notes
 
-Bunkly brings together the core workflows students rely on across BunkWell, BunkMate, RollCall, Cmpus, and Classly — while remaining free, ad-free, offline-first, and account-free.
+Bunkly uses your timetable and attendance records to calculate how many classes you can miss or need to attend. It works offline without an account.
 
 ## Core features
 

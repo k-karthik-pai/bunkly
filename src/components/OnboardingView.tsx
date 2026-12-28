@@ -41,7 +41,7 @@ export function OnboardingView({ onFinish }: { onFinish: () => void }) {
           <LogoMark size={40} />
           <div>
             <h1 className="text-xl font-bold tracking-tight text-[var(--text)]">Bunkly</h1>
-            <p className="text-xs text-[var(--text-secondary)]">By Kovlen · Free, offline, zero ads</p>
+            <p className="text-xs text-[var(--text-secondary)]">Free · Offline · No ads</p>
           </div>
         </div>
 
@@ -177,7 +177,7 @@ export function OnboardingView({ onFinish }: { onFinish: () => void }) {
         )}
 
         <p className="text-center text-[11px] text-[var(--text-muted)]">
-          Works on iOS, Android, and desktop · Apache 2.0 open source
+          Works on iOS, Android, and desktop · MIT License
         </p>
       </div>
     </div>

@@ -1,7 +1,8 @@
 {
   "name": "bunkly",
   "version": "0.1.0",
-  "description": "Offline, ad-free college attendance tracker and safe-bunk planner. Built by Kovlen.",
+  "license": "MIT",
+  "description": "Track college attendance, plan time off and check subject targets offline, without ads or sign-in.",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",

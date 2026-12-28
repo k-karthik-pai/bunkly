@@ -50,7 +50,7 @@ export function exportTimetableIcs(state: AppState, semester: Semester, now: Dat
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Kovlen//Bunkly//EN',
+    'PRODID:-//Bunkly//Timetable//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(`Bunkly — ${semester.name}`)}`,
@@ -76,6 +76,7 @@ export function exportTimetableIcs(state: AppState, semester: Semester, now: Dat
     if (slot.units > 1) descParts.push(`Weight: ${slot.units} units`);
 
     lines.push('BEGIN:VEVENT');
+    // Keep existing event IDs stable across calendar imports.
     lines.push(`UID:${escapeIcsText(slot.id)}@bunkly.kovlen`);
     lines.push(`DTSTAMP:${stamp}`);
     lines.push(`DTSTART:${compactDate(firstDate)}T${compactTime(slot.startTime)}`);
